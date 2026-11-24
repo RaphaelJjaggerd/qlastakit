@@ -20,12 +20,41 @@ const schema = z.object({
         .filter(Boolean),
     ),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  // Email (PRD 2.4): `console` prints a line and saves the HTML; `resend` sends for real.
+  EMAIL_ADAPTER: z.enum(["console", "resend"]).default("console"),
+  // Where the console adapter saves emails (gitignored). Relative to the API's cwd.
+  EMAIL_CONSOLE_DIR: z.string().min(1).default(".emails"),
+  // Required only when EMAIL_ADAPTER=resend (checked below).
+  EMAIL_FROM: z.string().optional(),
+  RESEND_API_KEY: z.string().optional(),
+});
+
+// Cross-field rules: a provider's keys only when it is selected, and no stand-in adapter
+// in production (verification and reset emails would vanish without an error).
+const checked = schema.superRefine((env, ctx) => {
+  if (env.EMAIL_ADAPTER === "resend") {
+    for (const key of ["EMAIL_FROM", "RESEND_API_KEY"] as const) {
+      if (!env[key])
+        ctx.addIssue({
+          code: "custom",
+          path: [key],
+          message: `required when EMAIL_ADAPTER=resend`,
+        });
+    }
+  }
+  if (env.NODE_ENV === "production" && env.EMAIL_ADAPTER === "console") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["EMAIL_ADAPTER"],
+      message: "must not be console when NODE_ENV=production (emails would never be sent)",
+    });
+  }
 });
 
 export type Env = z.infer<typeof schema>;
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
-  const parsed = schema.safeParse(source);
+  const parsed = checked.safeParse(source);
   if (!parsed.success) {
     const problems = parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`);
     throw new Error(`Invalid environment, refusing to boot:\n${problems.join("\n")}`);

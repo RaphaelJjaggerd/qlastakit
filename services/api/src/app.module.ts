@@ -2,6 +2,7 @@
 import { type DynamicModule, Module } from "@nestjs/common";
 import { APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
 import { ZodSerializerInterceptor } from "nestjs-zod";
+import { EmailModule } from "./adapters/email/email.module";
 import type { Env } from "./env";
 import { ErrorsFilter } from "./errors.filter";
 import { HealthModule } from "./features/health/health.module";
@@ -18,6 +19,6 @@ import { JobsModule } from "./jobs/jobs.module";
 export class AppModule {
   // The validated env is passed in, so modules that need it take it from here.
   static forRoot(env: Env): DynamicModule {
-    return { module: AppModule, imports: [JobsModule.forRoot(env)] };
+    return { module: AppModule, imports: [JobsModule.forRoot(env), EmailModule.forRoot(env)] };
   }
 }

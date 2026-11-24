@@ -4,6 +4,6 @@ import { defineConfig } from "vitest/config";
 // the API project gets real Postgres and serial files in 0.4a.
 export default defineConfig({
   test: {
-    projects: ["apps/web", "packages/ts/core", "services/api"],
+    projects: ["apps/web", "packages/ts/core", "packages/ts/email", "services/api"],
   },
 });

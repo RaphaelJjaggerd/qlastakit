@@ -2894,9 +2894,37 @@ Ref: supastarter (study): auth, mail, organizations.
 - Sign-off (owner, after close): the sending subdomain is verified on Resend, a Resend
   API key and a from address are in the local env, and one real email was sent through
   `resend`.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-11-24: built email. Core holds only types (`packages/ts/core/src/email`:
+    `EmailTemplates` name-to-data map, `EmailRequest`, `SendEmail`). New
+    `@qlastakit/email` (React Email 1.0.12): `renderEmail(request)` returns subject, html,
+    text and links; one template, `verify-email`. API: `adapters/email/` with `EmailAdapter`
+    (`send(rendered + to + idempotencyKey)`), the `console` adapter (one log line with to,
+    subject, links; HTML saved as `<EMAIL_CONSOLE_DIR>/<key>.html` with a `to:` header
+    comment; `findConsoleEmail(dir, to)` for tests to poll), the `resend` adapter (plain
+    `fetch` to the Resend API, key as `Idempotency-Key`, non-2xx throws so the job
+    retries), and `EmailService`, which registers the `send-email` job (2.2 defaults: 3
+    retries) and exposes `sendEmail` (queues the job; the job renders and calls the adapter
+    with the job id as key). `EmailModule.forRoot(env)` is global. Env: `EMAIL_ADAPTER`
+    (console default), `EMAIL_CONSOLE_DIR` (`.emails`, gitignored), `EMAIL_FROM` and
+    `RESEND_API_KEY` required only for `resend`; `NODE_ENV=production` with `console` refuses
+    to boot. All in `.env.example`. Tests (`email.api.test.ts`, 9, plus 1 in the email
+    package): console line and file by key, same key overwrites, Resend request and
+    refusal, failed send retried on real Postgres, job running twice sends once (one file),
+    production refusal (`loadEnv` and the booted app), keys required only for resend.
+    `verify.sh` passes (67 tests). Decisions the PRD left open: no `resend` npm package
+    (plain fetch, fewer deps); `verify-email` is a minimal template that 2.4b restyles;
+    `EmailService.register(options)` exists so tests use a 1 s retry delay; the console
+    dir is relative to the API's cwd; core's `SendEmail` takes no idempotency key because the
+    key is the job id, known only inside the job. Not proven: the `fake` value (email has
+    none, only `console`); `.env.example` has empty `EMAIL_FROM`/`RESEND_API_KEY`. Stubs:
+    none. Wish: none.
+  - Awaiting sign-off: owner verifies the sending subdomain on Resend, puts a Resend API
+    key and from address in the local env (`EMAIL_ADAPTER=resend`), and sends one real
+    email through `resend` (nothing calls `sendEmail` yet; 2.4b is the first caller, so use
+    a scratch script or wait for it).
 
 ## 2.4a Sign up and sign in
 - Read: PRD §2.2, §2.3, §2.6, §3.3, §3.5
