@@ -1,9 +1,10 @@
 // HTTP layer only: parse the request, call one core function, map the result.
-import { Body, Controller, Get, Inject, Post } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Post, UseGuards } from "@nestjs/common";
 import { ApiBody, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { CreateNote, Note } from "@qlastakit/core";
 import { createZodDto, ZodResponse } from "nestjs-zod";
 import { z } from "zod";
+import { SessionGuard } from "../../auth/session.guard";
 import { NOTES, type Notes } from "./notes.providers";
 
 class NoteDto extends createZodDto(Note) {}
@@ -12,6 +13,7 @@ class CreateNoteDto extends createZodDto(CreateNote) {}
 
 @ApiTags("notes")
 @Controller("notes")
+@UseGuards(SessionGuard)
 export class NotesController {
   constructor(@Inject(NOTES) private readonly notes: Notes) {}
 

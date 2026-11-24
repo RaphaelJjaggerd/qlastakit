@@ -3061,9 +3061,39 @@ Ref: supastarter (study): auth, mail, organizations.
 - Done when: 1.5's "a protected route never renders without a session" web test passes
   again, now against the real Better Auth session (same test, stub replaced); runtime:
   the smoke test signs up, signs in and creates a note.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-11-24: built Better Auth 1.7.28 in the API (`services/api/src/auth/`: `auth.ts`,
+    `AuthModule` with an `AUTH` token, `SessionGuard`), mounted at `/api/auth` with
+    `toNodeHandler` on an express route (`/api/auth/*splat`, not a mount path, which would
+    strip the prefix) before `express.json()`; Nest's own body parser is off
+    (`bodyParser: false`). Migration `0002_auth.sql` (user, session, account, verification,
+    UUID keys) with the Drizzle mirror; Better Auth uses `drizzleAdapter` over it and
+    `advanced.database.generateId: "uuid"`. Env: `BETTER_AUTH_URL` (public origin, trusted
+    origin) and `BETTER_AUTH_SECRET` (min 32 chars), both in `.env.example`. Notes controller
+    has `@UseGuards(SessionGuard)`: no session is 401 `unauthenticated` (added to the error
+    filter). API tests: `test/auth.ts` sign-in helper (a fresh address per call),
+    `auth.api.test.ts` (sign up, session, sign out, sign in, wrong password, duplicate),
+    notes tests sign in per test and prove 401 with no cookie or a garbage cookie. Web:
+    `auth-client.ts` (Better Auth React client, base URL `<origin>/api/auth` in the browser,
+    `<API_INTERNAL_URL>/auth` on the server), `session.ts` now `createAuthSession(client)`
+    (the stub is gone; the server forwards the request cookie through a `createServerFn`),
+    sign-in and new sign-up routes on `features/auth/auth-form.tsx` (errors by Better Auth
+    code mapped to message keys). The 1.5 guard tests are unchanged apart from the session
+    source: `test-session.ts` builds the real Better Auth client with a fake `fetch` that
+    answers `get-session`. Smoke: sign up, sign out, sign in, create a note (passes, 21s);
+    the API server env now gets `BETTER_AUTH_URL=http://localhost:3100` so the browser's
+    origin is trusted, and `playwright.config.mts` loads `.env.example`. 0.G item: `e2e/tsconfig.json`
+    puts the Playwright config and specs in `pnpm typecheck` (`tsc -p e2e`; root
+    `@types/node` added). Current docs: the Better Auth Express integration and Drizzle adapter pages were not fetched here;
+    calls follow the installed 1.7.28 types, which typecheck. Decisions the PRD left open:
+    the web client does not declare `personal` yet, because the organization plugin that owns
+    the field arrives in 2.6a (declare it there); a real session has `authority: []` until
+    2.6b gives roles, so routes naming a role deny everyone for now; Better Auth's
+    limiter is left at its default (2.4c enables it explicitly); `express` added as a direct
+    API dependency. Stubs: none. Wish: shell commands that cd then read files are prompted,
+    which slowed package inspection.
 
 ## 2.4b Email verification
 - Read: PRD §2.3, §2.4

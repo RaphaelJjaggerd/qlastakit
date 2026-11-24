@@ -20,6 +20,11 @@ const schema = z.object({
         .filter(Boolean),
     ),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  // Better Auth (PRD 2.3). The URL is the public origin the browser uses (it is also the
+  // trusted origin for cookie requests); the secret signs cookies. The .env.example value
+  // is for local dev and tests only.
+  BETTER_AUTH_URL: z.url().default("http://localhost:3000"),
+  BETTER_AUTH_SECRET: z.string().min(32),
   // Email (PRD 2.4): `console` prints a line and saves the HTML; `resend` sends for real.
   EMAIL_ADAPTER: z.enum(["console", "resend"]).default("console"),
   // Where the console adapter saves emails (gitignored). Relative to the API's cwd.

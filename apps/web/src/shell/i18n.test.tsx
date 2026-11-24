@@ -7,7 +7,8 @@ import { SidebarProvider } from "@qlastakit/ui";
 import { beforeAll, expect, test, vi } from "vitest";
 import { getRouter } from "../router";
 import { Route } from "../routes/__root";
-import { createStubSession, type Session } from "../session";
+import type { Session } from "../session";
+import { sessionFor } from "../test-session";
 import { AccessDenied, RouteError } from "./access-denied";
 import { NavUser } from "./nav-user";
 import { expectOnlyMessages, member, usePseudoLocale } from "./pseudo-locale";
@@ -20,7 +21,7 @@ vi.mock("@qlastakit/api-client", async (importOriginal) => ({
 beforeAll(usePseudoLocale);
 
 async function renderAt(path: string, session: Session | null) {
-  const router = getRouter(createStubSession(session));
+  const router = getRouter(sessionFor(session));
   router.update({
     context: router.options.context,
     history: createMemoryHistory({ initialEntries: [path] }),

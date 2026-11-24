@@ -1,5 +1,8 @@
-// The session behind an interface. 2.4a replaces the stub with Better Auth's session
-// (httpOnly cookie, read through the server-side before-load check).
+// The session behind an interface, backed by Better Auth's httpOnly cookie session.
+import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
+import type { WebAuthClient } from "./auth-client";
+
 export type Role = "owner" | "admin" | "member";
 
 export interface Session {
@@ -9,29 +12,36 @@ export interface Session {
 
 export interface SessionSource {
   get(): Promise<Session | null>;
-  /** The placeholder sign-in route calls this; 2.4a replaces it with the real form. */
-  signIn(): Promise<void>;
   signOut(): Promise<void>;
 }
 
-const stubUser: Session = {
-  user: { name: "Stub User", email: "stub@example.com" },
-  authority: ["owner"],
-};
+// On the server the before-load check has no browser cookie of its own: forward the one on
+// the incoming request (PRD 3.3). In the browser the cookie goes with the request itself.
+const incomingCookie = createServerFn({ method: "GET" }).handler(
+  () => getRequestHeader("cookie") ?? null,
+);
+
+async function forwardedHeaders(): Promise<Record<string, string>> {
+  if (typeof window !== "undefined") return {};
+  const cookie = await incomingCookie();
+  return cookie ? { cookie } : {};
+}
 
 /**
- * Stub until 2.4a. Signed in by default so the notes page and the smoke test keep working.
- * It is module state, which is fine for a stub and wrong for a real session.
+ * Reads the session from Better Auth. Roles come from org membership (2.6b), so until then a
+ * signed-in user has no roles: they pass any route with empty authority and none that names one.
  */
-export function createStubSession(initial: Session | null = stubUser): SessionSource {
-  let current = initial;
+export function createAuthSession(client: WebAuthClient): SessionSource {
   return {
-    get: async () => current,
-    signIn: async () => {
-      current = initial ?? stubUser;
+    get: async () => {
+      const { data } = await client.getSession({
+        fetchOptions: { headers: await forwardedHeaders() },
+      });
+      if (!data) return null;
+      return { user: { name: data.user.name, email: data.user.email }, authority: [] };
     },
     signOut: async () => {
-      current = null;
+      await client.signOut();
     },
   };
 }

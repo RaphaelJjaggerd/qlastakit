@@ -4,7 +4,11 @@ import { CodedError } from "@qlastakit/core";
 import type { Request, Response } from "express";
 
 // Core throws codes; the HTTP status is decided here.
-const STATUS: Record<string, number> = { not_found: 404, validation_error: 400 };
+const STATUS: Record<string, number> = {
+  not_found: 404,
+  validation_error: 400,
+  unauthenticated: 401,
+};
 
 // 4xx statuses that have their own code; any other 4xx is `bad_request`.
 const CLIENT_CODE: Record<number, string> = { 404: "not_found", 413: "payload_too_large" };
