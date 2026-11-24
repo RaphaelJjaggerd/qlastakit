@@ -2803,8 +2803,8 @@ Ref: supastarter (study): auth, mail, organizations.
   `useLogger`), so there is one log shape (PRD §2.2; 0.5's minor).
 - Done when: tests with a test job prove a failed job is retried and a job running twice
   has its effect once.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-11-24: built pg-boss 12 jobs in `services/api/src/jobs` (`JobsService`,
     global `JobsModule.forRoot(env)`; `AppModule.forRoot(env)` passes the validated env in).
@@ -2824,6 +2824,38 @@ Ref: supastarter (study): auth, mail, organizations.
     `pgboss` schema (the test truncate only touches `public`); queues are created at
     registration, not in a migration. Not proven: a worker shared by several API instances.
     Stubs: none. Wish: none.
+  - Review: returned 2026-11-24. `verify.sh` passes. The retry and run-twice tests test
+    behaviour (the run-twice test asserts the key is the same job id on both runs, which is
+    not tautological). Approved: the logger change, the shutdown hooks, and the spec export
+    with no database.
+    - Spec:
+      - [must] `services/api/src/jobs/jobs.service.ts:94`: per-job retry options apply only
+        the first time a queue is created in a database. pg-boss 12's `create_queue` is
+        `INSERT ... ON CONFLICT DO NOTHING` (`pg-boss/dist/plans.js`, the `create_queue`
+        function), and jobs inherit `retry_limit`/`retry_delay` from the queue row. Change a
+        job's `retryLimit` or `retryDelay`, or `DEFAULT_OPTIONS` (line 37), and every
+        database where the queue already exists keeps the old values with no error. That
+        covers dev, the test database (the `pgboss` schema survives the `public`-only
+        truncate in `test/setup.ts`) and deploys. The retry config is part of "the job
+        pattern every later job follows", and 2.3's email job is the first to depend on it.
+        Make the code's options win on every registration (for example `updateQueue` after
+        `createQueue`). Add a test: create a queue with one retry limit, then register it
+        again with a different limit through a fresh `JobsService` on the same database, and
+        show that a failing job follows the new limit.
+    - Standards:
+      - [must] `services/api/src/jobs/jobs.service.ts:6-7` ("Options per job can override
+        this") and the log's "default 3 retries, 5 s" claim more than the code does (see
+        above). This is the same finding as Standards line 1 ("a log line, comment ... claims
+        only what the code does"), which has now recurred since 0.4b and 0.5. It resolves
+        with the Spec fix; the comment must match whatever ships.
+      - [minor] `jobs.service.ts:72-76`: `start()` sets `started = true` before it loops over
+        `registered`. A `register()` that lands during that loop runs `work()` itself, and
+        the loop also reaches the new key, so the queue gets two workers. Set the flag after
+        the loop, or skip names that already have a worker.
+      - [minor] `jobs.api.test.ts:8`: `startJobs` is `async` but awaits nothing.
+      - [minor] `jobs.api.test.ts:70`: "gives up after the retry limit" proves that no third
+        run happens with a fixed 3 s sleep. That is enough at `retryDelay: 1`. If the delay
+        changes, check that the sleep is still longer than the next backoff.
 
 ## 2.3 Email module
 - Read: PRD §2.4, §3.3
