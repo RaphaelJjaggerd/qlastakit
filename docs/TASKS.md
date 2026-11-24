@@ -3036,6 +3036,17 @@ Ref: supastarter (study): auth, mail, organizations.
     no reset: run 1 passed (all checks, tests ok), run 2 passed (all checks, tests ok).
     Decisions the PRD left open: none. Stubs: none. Wish: none.
     Awaiting sign-off (unchanged): owner sends one real email through `resend`.
+  - Review: approved 2026-11-24. The checker ran `verify.sh` twice in a row on the same
+    database with no reset, and both runs passed. The three send-job tests build a key per
+    run, so "No send-job test uses a fixed key" holds. The remaining fixed keys
+    (`email.api.test.ts:46,56,75,92`) are adapter unit tests that queue no job. The
+    file-name test no longer recomputes `jobIdForKey`. The `jobs.service.ts` and `SendEmail`
+    comments say what return 2 asked for. The retry 2 design is unchanged. Owner sign-off is
+    still open.
+    - [minor] `Retries` still reads 0 after two returns. Neither return incremented it. The
+      phase gate should check that the loop's return count does not rely on this field.
+    - [minor] `email.api.test.ts:1-2`: the header lists the retry and run-twice tests but
+      not the same-key test.
 
 ## 2.4a Sign up and sign in
 - Read: PRD §2.2, §2.3, §2.6, §3.3, §3.5
