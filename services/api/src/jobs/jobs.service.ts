@@ -86,7 +86,9 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
   async send(name: string, data: object, options: SendOptions = {}): Promise<string> {
     const id = await this.boss.send(name, data, options);
     if (id) return id;
-    // A caller-chosen id that already exists queues nothing: the earlier job stands.
+    // A caller-chosen id that already exists queues nothing: the earlier job stands. This
+    // assumes that is the only reason for null; a singletonKey or throttle that drops the
+    // send would also land here (no caller passes those with an id today).
     if (options.id) return options.id;
     throw new Error(`Job "${name}" was not queued`);
   }

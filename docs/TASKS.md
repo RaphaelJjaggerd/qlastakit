@@ -2899,7 +2899,7 @@ Ref: supastarter (study): auth, mail, organizations.
 - Sign-off (owner, after close): the sending subdomain is verified on Resend, a Resend
   API key and a from address are in the local env, and one real email was sent through
   `resend`.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
   - 2026-11-24: built email. Core holds only types (`packages/ts/core/src/email`:
@@ -3023,6 +3023,19 @@ Ref: supastarter (study): auth, mail, organizations.
     schema to hide exactly the dedupe this card exists to prove; if a later job test needs
     it, that is its own card. Close the three minors from return 2 in the same pass, then
     run `verify.sh` twice without resetting the database and log both results.
+  - 2026-11-24 (retry 3, per hint): changed only tests and comments; the retry 2 design is
+    untouched. The three send-job tests now build a key per run
+    (`retry-${randomUUID()}`, `twice-${randomUUID()}`, `../escape/attempt-${randomUUID()}`),
+    so a fixed key never meets last run's job in `pgboss.job`; `setup.ts` is not touched.
+    Minors: the file-name test now asserts a UUID name ending `.html` that does not contain
+    the key (it no longer recomputes `jobIdForKey`, and the import is gone);
+    `jobs.service.ts` comment says the null fallback assumes an existing id is the only
+    reason; the `SendEmail` comment says a key dedupes while pg-boss keeps the job, so a
+    second real email needs a new key. First `verify.sh` run failed on `oxfmt --check` for
+    the test file, so I formatted it. Verify, run twice in a row on the same database with
+    no reset: run 1 passed (all checks, tests ok), run 2 passed (all checks, tests ok).
+    Decisions the PRD left open: none. Stubs: none. Wish: none.
+    Awaiting sign-off (unchanged): owner sends one real email through `resend`.
 
 ## 2.4a Sign up and sign in
 - Read: PRD §2.2, §2.3, §2.6, §3.3, §3.5

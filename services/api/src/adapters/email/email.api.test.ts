@@ -1,5 +1,6 @@
 // Email (2.3): console output, the Resend adapter's contract, the send job (a failed send is
 // retried, a job running twice sends once) and the production refusal at boot.
+import { randomUUID } from "node:crypto";
 import { mkdtemp, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +16,7 @@ import {
   type EmailAdapter,
   findConsoleEmail,
 } from "./adapter";
-import { EmailService, jobIdForKey } from "./email.service";
+import { EmailService } from "./email.service";
 
 const url = "https://app.example/verify?token=abc";
 const tempDir = () => mkdtemp(join(tmpdir(), "emails-"));
@@ -109,7 +110,7 @@ describe("send job", { timeout: 30_000 }, () => {
       to: "retry@example.com",
       template: "verify-email",
       data: { url },
-      idempotencyKey: "retry-1",
+      idempotencyKey: `retry-${randomUUID()}`,
     });
     await waitFor(async () => (await findConsoleEmail(dir, "retry@example.com")) !== undefined);
     expect(attempts).toBe(3);
@@ -133,7 +134,7 @@ describe("send job", { timeout: 30_000 }, () => {
       to: "twice@example.com",
       template: "verify-email",
       data: { url },
-      idempotencyKey: "twice-1",
+      idempotencyKey: `twice-${randomUUID()}`,
     });
     await waitFor(() => keys.length === 2);
     expect(keys[1]).toBe(keys[0]);
@@ -151,11 +152,13 @@ describe("send job", { timeout: 30_000 }, () => {
       },
     };
     const email = await startEmail(counting);
+    // A key is deduped for as long as pg-boss keeps the job, so each run needs a fresh one.
+    const key = `../escape/attempt-${randomUUID()}`;
     const request = {
       to: "same-key@example.com",
       template: "verify-email",
       data: { url },
-      idempotencyKey: "../escape/attempt",
+      idempotencyKey: key,
     } as const;
     await email.sendEmail(request);
     await email.sendEmail(request);
@@ -164,7 +167,12 @@ describe("send job", { timeout: 30_000 }, () => {
     await new Promise((r) => setTimeout(r, 2000));
     expect(calls).toBe(1);
     // The file is named by the job id (a UUID), never by the caller's key.
-    expect(await readdir(dir)).toEqual([`${jobIdForKey("../escape/attempt")}.html`]);
+    const files = await readdir(dir);
+    expect(files).toHaveLength(1);
+    expect(files[0]).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.html$/,
+    );
+    expect(files[0]).not.toContain("escape");
   });
 });
 
