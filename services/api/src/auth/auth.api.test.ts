@@ -1,7 +1,14 @@
 // Better Auth mounted at /api/auth: sign up, session, sign out, sign in.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { signUpUser } from "../../test/auth";
+import {
+  signIn,
+  signUpUnverified,
+  signUpUser,
+  verificationLink,
+  verifyEmail,
+} from "../../test/auth";
 import { startApp } from "../../test/harness";
+import { VERIFIED_CALLBACK } from "./auth";
 
 let app: Awaited<ReturnType<typeof startApp>>;
 beforeAll(async () => {
@@ -44,13 +51,62 @@ describe("auth API on real Postgres", () => {
     expect(wrong.status).toBe(401);
     expect(wrong.headers.getSetCookie()).toHaveLength(0);
 
+    // With verification required, Better Auth hides whether an address is taken: the second
+    // sign-up looks like a first one, and sets no session.
     const again = await fetch(
       `${app.baseUrl}/auth/sign-up/email`,
       json({ name: "Dup", email, password }),
     );
-    expect(again.status).toBe(422);
-    expect(((await again.json()) as { code: string }).code).toBe(
-      "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
-    );
+    expect(again.status).toBe(200);
+    expect(again.headers.getSetCookie()).toHaveLength(0);
+  });
+});
+
+describe("email verification", () => {
+  it("sign-up gives no session and sign-in is refused until the link is followed", async () => {
+    const { email, response } = await signUpUnverified(app.baseUrl);
+    expect(response.headers.getSetCookie()).toHaveLength(0);
+
+    const refused = await signIn(app.baseUrl, email);
+    expect(refused.response.status).toBe(403);
+    expect(((await refused.response.json()) as { code: string }).code).toBe("EMAIL_NOT_VERIFIED");
+    expect(refused.cookie).toBe("");
+  });
+
+  it("following the emailed link verifies the address, redirects to the callback and allows sign-in", async () => {
+    const { email } = await signUpUnverified(app.baseUrl, undefined, VERIFIED_CALLBACK);
+    const opened = await verifyEmail(app.baseUrl, email);
+    expect(opened.status).toBe(302);
+    expect(opened.headers.get("location")).toContain(VERIFIED_CALLBACK);
+
+    const { response, cookie } = await signIn(app.baseUrl, email);
+    expect(response.status).toBe(200);
+    expect(cookie).toContain("session_token");
+  });
+
+  // Two emails go through the job queue's polling, so allow more than the default 5 s.
+  it("an unverified sign-in attempt sends a fresh link", { timeout: 20_000 }, async () => {
+    const { email } = await signUpUnverified(app.baseUrl);
+    const first = await verificationLink(app.baseUrl, email);
+    // The token is a JWT stamped to the second; two in one second are the same link, so the
+    // send dedupes on its key. Wait for the next second to get a real second email.
+    await new Promise((r) => setTimeout(r, 1100));
+    await signIn(app.baseUrl, email);
+    const second = await verificationLink(app.baseUrl, email, first.html);
+    expect(second.url).not.toBe(first.url);
+    // The older link is still the same user's; either one verifies.
+    expect((await fetch(second.url, { redirect: "manual" })).status).toBeLessThan(400);
+    expect((await signIn(app.baseUrl, email)).response.status).toBe(200);
+  });
+
+  it("a garbage token does not verify and goes back to the callback with an error", async () => {
+    const { email } = await signUpUnverified(app.baseUrl, undefined, VERIFIED_CALLBACK);
+    const { url } = await verificationLink(app.baseUrl, email);
+    const bad = new URL(url);
+    bad.searchParams.set("token", "garbage");
+    const res = await fetch(bad, { redirect: "manual" });
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toMatch(/error=invalid_token/i);
+    expect((await signIn(app.baseUrl, email)).response.status).toBe(403);
   });
 });

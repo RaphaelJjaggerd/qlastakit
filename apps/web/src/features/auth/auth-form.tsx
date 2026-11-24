@@ -9,21 +9,24 @@ import type { MessageKey } from "@/i18n";
 
 const ERROR_KEYS: Record<string, MessageKey> = {
   INVALID_EMAIL_OR_PASSWORD: "auth.error.invalidCredentials",
-  USER_ALREADY_EXISTS: "auth.error.userExists",
-  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "auth.error.userExists",
+  EMAIL_NOT_VERIFIED: "auth.error.emailNotVerified",
   PASSWORD_TOO_SHORT: "auth.error.passwordShort",
 };
+
+// What the sign-in screen says about the verification link the user just followed.
+export type AuthNotice = "verified" | "linkInvalid";
 
 const field = (form: FormData, name: string) => {
   const value = form.get(name);
   return typeof value === "string" ? value : "";
 };
 
-export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
+export function AuthForm({ mode, notice }: { mode: "sign-in" | "sign-up"; notice?: AuthNotice }) {
   const router = useRouter();
   const { t } = useTranslation();
   const [error, setError] = useState<MessageKey | null>(null);
   const [pending, setPending] = useState(false);
+  const [sent, setSent] = useState(false);
   const signUp = mode === "sign-up";
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -43,13 +46,35 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       setError(ERROR_KEYS[failure] ?? "auth.error.generic");
       return;
     }
+    // Sign-up opens no session: the user confirms the address from the email first.
+    if (signUp) {
+      setSent(true);
+      return;
+    }
     await router.invalidate();
     await router.navigate({ to: appConfig.authenticatedEntryPath });
+  }
+
+  if (sent) {
+    return (
+      <div className="space-y-4">
+        <h1 className="title-display">{t("auth.checkEmail.title")}</h1>
+        <p role="status">{t("auth.checkEmail.body")}</p>
+        <Link to="/sign-in" className="underline">
+          {t("auth.signIn.title")}
+        </Link>
+      </div>
+    );
   }
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <h1 className="title-display">{t(signUp ? "auth.signUp.title" : "auth.signIn.title")}</h1>
+      {notice && (
+        <p role="status" className="text-sm">
+          {t(notice === "verified" ? "auth.notice.verified" : "auth.notice.linkInvalid")}
+        </p>
+      )}
       {signUp && (
         <div className="space-y-2">
           <Label htmlFor="name">{t("auth.field.name")}</Label>

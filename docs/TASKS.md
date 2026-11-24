@@ -3243,9 +3243,50 @@ Ref: supastarter (study): auth, mail, organizations.
 - Build: verification required before sign in; the verification template and screen.
 - Done when: runtime: the smoke test follows the verification link from the console
   email before signing in.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-11-24: built verification on Better Auth. `auth.ts`: `requireEmailVerification: true`
+    (sign-up opens no session; unverified sign-in is 403 `EMAIL_NOT_VERIFIED`) and
+    `emailVerification { sendOnSignUp, sendOnSignIn, sendVerificationEmail }`. The callback
+    queues the existing `verify-email` template through `EmailService.sendEmail` without
+    awaiting it (a failure to queue is logged); the idempotency key is `verify-email:<token>`.
+    `createAuth(env, { sendEmail, log })` now gets the email service from `AuthModule` (injects
+    the global `EmailService`). Web: sign-up passes `callbackURL` (`appConfig.emailVerifiedPath`
+    = `/sign-in?verified=1`) and shows a "Check your email" screen instead of signing in;
+    sign-in maps `EMAIL_NOT_VERIFIED` to a message and shows a notice for `?verified=1` and
+    for `?error=…` (bad token); the dead `userExists` mapping and message are gone (Better Auth
+    now answers a duplicate sign-up with a normal success, so the old duplicate-address test
+    became "no session, no cookie"). Tests: API (`auth.api.test.ts`: no session and 403 until
+    verified, link redirects to the callback then sign-in works, an unverified sign-in sends a
+    fresh link, a garbage token redirects with `error=invalid_token` and does not verify);
+    `test/auth.ts` helpers (`signUpUnverified`, `verificationLink`, `verifyEmail`, `signIn`;
+    `signUpUser` now signs up, follows the console link and signs in, so the notes tests keep
+    working); web form tests (not-verified message, check-email screen, verified and invalid
+    notices). Smoke: sign up, see "Check your email", read the link from the console email
+    file, land on `/sign-in?verified=1`, sign in, sign out, sign in, create a note (passes
+    three runs in a row). Current docs read 2026-11-24:
+    https://www.better-auth.com/docs/concepts/email and
+    https://www.better-auth.com/docs/authentication/email-password (options as built; not
+    awaiting the send; `?error=invalid_token` on a bad link; the sign-in resend needs
+    `sendOnSignIn`). The pages do not say a relative `callbackURL` or the sign-up
+    `callbackURL` reaches the link; the API test proves both against 1.7.28.
+    Real bugs the smoke run found, both fixed: (1) under `tsx`, the API compiled
+    `packages/ts/email` with the classic JSX transform ("React is not defined", the send job
+    retried and failed), because tsx applies a tsconfig only to files in its `include`;
+    Vitest hides it. `services/api/tsconfig.json` now includes `../../packages/ts/email/src`
+    (a `@jsxImportSource` pragma did not work under tsx). The 2.3 email package never ran
+    under tsx before. (2) The smoke API server read the developer's root `.env`, which here
+    selects the Resend adapter, so the failed smoke runs tried real sends to `example.com`
+    (Resend refused each with 422; nothing was delivered). `playwright.config.mts` now pins
+    `EMAIL_ADAPTER=console` and an absolute `EMAIL_CONSOLE_DIR` for the API server. Decisions
+    the PRD left open: verification links land on the sign-in screen (no separate "verified"
+    page); the smoke test and the web read no email text, only the link in the console file;
+    two links minted in the same second are the same token and dedupe to one send (harmless;
+    the resend test waits a second). The 2.4b2 console-error check is not part of this card.
+    Stubs: none. Wishes: `loadEnv` in the API ignoring the root `.env` under test and smoke
+    (or a verify check that no smoke run can reach a real adapter); a test that renders the
+    email under the real runtime (tsx), not only Vitest.
 
 ## 2.4b2 Smoke console errors
 - Read: PRD §6

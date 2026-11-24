@@ -1,4 +1,21 @@
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+
+// The link in the console email saved for `email` (the adapter writes a `to:` header comment).
+async function verificationLink(email: string): Promise<string> {
+  const dir = process.env.EMAIL_CONSOLE_DIR!;
+  const end = Date.now() + 15_000;
+  while (Date.now() < end) {
+    for (const name of await readdir(dir).catch(() => [] as string[])) {
+      const html = await readFile(join(dir, name), "utf8");
+      const href = html.startsWith(`<!-- to: ${email} -->`) && /href="([^"]+)"/.exec(html)?.[1];
+      if (href) return href.replaceAll("&amp;", "&");
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`no email arrived for ${email}`);
+}
 
 // The whole kit in a browser: web app, Vite /api proxy, API, Postgres. A unique address per
 // run, since the test database is not truncated by the smoke run.
@@ -20,10 +37,21 @@ test("signs up, signs in and creates a note", async ({ page }) => {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
-  // Sign-up signs the new user in and lands on the notes page.
+  // Sign-up opens no session: the address must be verified first (PRD 2.3).
+  await expect(page.getByText("Check your email")).toBeVisible();
+
+  // Follow the verification link from the console email, then land on sign-in.
+  await page.goto(await verificationLink(email));
+  await expect(page).toHaveURL(/\/sign-in\?verified=1$/);
+  await expect(page.getByText("Your email address is confirmed.")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/$/);
 
   // Sign out, then sign in with the same credentials.
+  await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Smoke Tester" }).click();
   await page.getByRole("menuitem", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);

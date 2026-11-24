@@ -1,6 +1,7 @@
 // The session behind an interface, backed by Better Auth's httpOnly cookie session.
 import { createServerOnlyFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
+import { appConfig } from "@/config/app.config";
 import type { WebAuthClient } from "./auth-client";
 
 export type Role = "owner" | "admin" | "member";
@@ -47,11 +48,22 @@ export function createAuthSession(client: WebAuthClient): SessionSource {
       await client.signOut();
     },
     signIn: async (email, password) => {
-      const { error } = await client.signIn.email({ email, password });
+      // The callback is for the fresh link an unverified attempt sends.
+      const { error } = await client.signIn.email({
+        email,
+        password,
+        callbackURL: appConfig.emailVerifiedPath,
+      });
       return error ? (error.code ?? "") : null;
     },
     signUp: async (name, email, password) => {
-      const { error } = await client.signUp.email({ name, email, password });
+      // No session comes back: the address must be verified first (PRD 2.3).
+      const { error } = await client.signUp.email({
+        name,
+        email,
+        password,
+        callbackURL: appConfig.emailVerifiedPath,
+      });
       return error ? (error.code ?? "") : null;
     },
   };
