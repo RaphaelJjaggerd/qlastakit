@@ -2894,8 +2894,8 @@ Ref: supastarter (study): auth, mail, organizations.
 - Sign-off (owner, after close): the sending subdomain is verified on Resend, a Resend
   API key and a from address are in the local env, and one real email was sent through
   `resend`.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-11-24: built email. Core holds only types (`packages/ts/core/src/email`:
     `EmailTemplates` name-to-data map, `EmailRequest`, `SendEmail`). New
@@ -2925,6 +2925,37 @@ Ref: supastarter (study): auth, mail, organizations.
     key and from address in the local env (`EMAIL_ADAPTER=resend`), and sends one real
     email through `resend` (nothing calls `sendEmail` yet; 2.4b is the first caller, so use
     a scratch script or wait for it).
+  - Review: returned 2026-11-24 (verify passes, 67 tests). Console output, the Resend
+    contract, retry on real Postgres, the job-twice test and the production refusal through
+    `createApp` all do what they say. One locked decision was changed.
+    - Spec:
+      - [must] `packages/ts/core/src/email/index.ts:18` and
+        `services/api/src/adapters/email/email.service.ts:37-39`: PRD §2.4 (Email row) is
+        locked: "Core calls `sendEmail` with a template name, typed data and an idempotency
+        key (the caller always passes one: the job id)". `SendEmail` takes no key, and
+        `sendEmail` queues a new send job with a new id on every call. The log lists this
+        under "Decisions the PRD left open", but the PRD did not leave it open. The
+        difference matters: when the caller is itself a job that runs twice (the 3.1b
+        webhook jobs, or any retried caller), each run queues its own send job, so two
+        emails go out. The PRD's design dedupes that case. Fix: add the key to
+        `EmailRequest`/`SendEmail`, make it the send job's id (pg-boss `send` takes an `id`
+        option; it must be a UUID, so map a caller key to one, for example UUID v5), and add
+        a test that calls `sendEmail` twice with the same key and gets one file and one
+        adapter call. If the builder thinks the PRD is wrong, set the card `blocked` and say
+        why. Do not ship a different signature.
+    - Standards:
+      - [minor] `adapter.ts:27`: the file name is the raw key. That is safe for a pg-boss
+        UUID. Once callers supply keys (the Spec fix), a key containing `/` or `..` writes
+        outside `EMAIL_CONSOLE_DIR`. Name the file by the job id, or check the key.
+      - [minor] `adapter.ts:68`: every non-2xx throws, so a permanent refusal (422 bad
+        `from`, 403 unverified domain) is retried three times before it fails. That is
+        acceptable for v1. A comment that says so would keep a later reader from treating
+        it as transient-only.
+      - [minor] `email.api.test.ts:28` duplicates `waitFor` from `jobs.api.test.ts:17`
+        (widened to async). Two copies now. Move it to `services/api/test/` when you
+        touch it.
+    - Recurring: a log that calls a locked decision "left open" is the "log claims only
+      what is true" standard again (0.4b, 0.5, 1.7, 2.2).
 
 ## 2.4a Sign up and sign in
 - Read: PRD §2.2, §2.3, §2.6, §3.3, §3.5
