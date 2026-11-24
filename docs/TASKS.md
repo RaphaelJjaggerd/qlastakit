@@ -3061,8 +3061,8 @@ Ref: supastarter (study): auth, mail, organizations.
 - Done when: 1.5's "a protected route never renders without a session" web test passes
   again, now against the real Better Auth session (same test, stub replaced); runtime:
   the smoke test signs up, signs in and creates a note.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-11-24: built Better Auth 1.7.28 in the API (`services/api/src/auth/`: `auth.ts`,
     `AuthModule` with an `AUTH` token, `SessionGuard`), mounted at `/api/auth` with
@@ -3094,6 +3094,70 @@ Ref: supastarter (study): auth, mail, organizations.
     limiter is left at its default (2.4c enables it explicitly); `express` added as a direct
     API dependency. Stubs: none. Wish: shell commands that cd then read files are prompted,
     which slowed package inspection.
+  - Review: returned 2026-11-24 (verify passes; `pnpm smoke` passes: sign up, sign out,
+    sign in, create a note). The mount, the guard, the migration and its mirror, the 401s and
+    the 1.5 guard test on the real client all do what they say. Two [must]s.
+    - Spec:
+      - [must] `apps/web/src/session.ts:20-22`: `incomingCookie` is a GET `createServerFn`
+        that returns the raw `cookie` header. A server function is a public RPC endpoint,
+        and its client stub ships in the browser bundle, so any page script can call it and
+        read the session token that `httpOnly` exists to hide. The checker proved this on the
+        smoke servers: after a sign-up, `document.cookie` was `""` and the
+        `better-auth.session_token` cookie was `httpOnly=true`, but a page-context call to
+        this server function (the same `createClientRpc` id Vite serves in `/src/session.ts`)
+        returned `better-auth.session_token=…` in full. One XSS bug would then be a stolen
+        session. That defeats the cookie-session decision (PRD §2.3). The before-load check
+        must forward the cookie on the server without sending it back to the browser.
+        Options: read the request header in a server-only function (`createServerOnlyFn`,
+        or `createIsomorphicFn().server(...)`), or have the server function call
+        `get-session` itself and return only the session's user. Add a test that fails on
+        today's code: the session module never returns the cookie to a client caller.
+      - [must] PRD §3.5, the "Library calls from early 2025" row: "Avoided in 2.4a, proven by
+        the task log citing the current docs used". The vet report says the same
+        (`docs/references/supastarter.md`, Adaptation). The log says the Better Auth Express
+        and Drizzle adapter pages "were not fetched here" and that the calls follow the
+        installed types. Passing a typecheck is the PRD's second proof, not a replacement
+        for the first. Read the current Better Auth docs: installation, Express
+        integration, Drizzle adapter, `advanced.database.generateId`, the React client,
+        and session handling with TanStack Start. Check the code against them and fix any
+        difference. Cite each page by URL in the log.
+      - [minor] The card's Build asks the web client to declare `personal`. Deferring that
+        to 2.6a is reasonable, since the field only exists once the organization plugin is
+        added. The 2.6a card does not mention it, though. Add it to 2.6a's Build so the
+        deferral is not lost.
+    - Standards:
+      - [minor] `services/api/src/app.ts:34-35`: the comment cites "(Better Auth docs,
+        Express integration)", but the log says that page was not read. A comment claims
+        only what was done. This is the same standard as 0.4b, 0.5, 1.7 and 2.3. It goes
+        away once the second Spec [must] is fixed.
+      - [minor] `services/api/test/auth.ts:5`: `signIn` signs up a new user. Name it for
+        what it does, for example `signUpUser`.
+      - [minor] `apps/web/src/features/auth/auth-form.tsx:15-20,45-48`: nothing tests the
+        mapping from error codes to messages, so a wrong password or a duplicate address
+        is never seen to show its message. The pseudo-locale test
+        (`shell/i18n.test.tsx:54`) covers `/sign-in` only, not the sign-up fields and
+        title. One form test per failure code, plus `/sign-up` in the pseudo-locale test.
+      - [minor] `auth-form.tsx:12-13` keeps its own module-level Better Auth client, while
+        sign-out and the session read use the router's client. Two clients for one
+        session. Take the client from the router context, the way `nav-user.tsx` does.
+      - [minor] `apps/web/src/shell/shell.test.tsx:30-33`: the `member` fixture still has
+        `authority: ["member"]`, which `sessionFor` drops without a word
+        (`Pick<Session, "user">`). The access-denied test passes because every real session
+        now has `authority: []`. Drop the authority from the fixture, or say why it is
+        there. Line 1 was not rewrapped either.
+      - [minor] `services/api/src/env.ts:26`: `BETTER_AUTH_URL` quietly defaults to
+        `http://localhost:3000`, so a deploy that forgets it gets a wrong base URL and
+        trusted origin. `API_INTERNAL_URL` (`api-url.ts`) fails loudly instead. Do the same
+        here outside development.
+      - [minor] `services/api/src/auth/auth.api.test.ts:51`: `again.ok` false would also
+        pass on a 500. Assert the status and Better Auth's code.
+    - Reference: study mode, so the reuse/port copy checks do not apply. Nothing is pasted
+      from `references/supastarter/packages/auth/`. The vet report's adaptation rule
+      (cite current docs) is not met; see the second Spec [must].
+    - Recurring: a comment or log that claims a source that was not used. This is the
+      "claims only what is true" standard (0.4b, 0.5, 1.7, 2.3). The PRD §3.5 docs citation
+      can be checked mechanically: a verify or `/task` check could require a docs URL in
+      the log of any card that §3.5 names.
 
 ## 2.4b Email verification
 - Read: PRD §2.3, §2.4
