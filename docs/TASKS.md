@@ -2867,6 +2867,22 @@ Ref: supastarter (study): auth, mail, organizations.
     with a worker, and `start()` skips them (cleared on shutdown). `startJobs` in the test is
     no longer `async`; a comment on the give-up test says the 3 s sleep must exceed the next
     backoff. Stubs: none. Wish: none. `verify.sh` passes.
+  - Review: approved 2026-11-24 (verify passes). Both [must]s are fixed. In pg-boss 12.39,
+    `updateQueue` writes `retry_limit`, `retry_delay` and `retry_backoff` to the queue row
+    (`plans.js` `updateQueue`), and `send` without per-job options takes those values from
+    the row (`plans.js:2908`). So the reconfig test fails on the old code (one run) and
+    passes on the new code (two runs). The reviewer checked this in the SQL, not by running
+    the old code. The header comment now matches what ships. Both earlier minors are done.
+    - [minor] `jobs.service.ts:8-9`: "changing them takes effect in databases where the
+      queue already exists" holds for jobs sent after the registration. Jobs already queued
+      keep the retry values copied onto their own row. Say "for jobs sent after it" so 2.3
+      does not count on pending emails picking up a new limit.
+    - [minor] `jobs.service.ts:67`: `register()` after `start()` calls `work()` without
+      checking `working`, so registering the same name twice on a started service gives
+      that queue a second worker. `start()` is guarded; `register()` is not.
+    - [minor] `jobs.api.test.ts:93-95`: the reconfig test repeats the give-up test's
+      "wait, sleep 3 s, expect 2" shape without its backoff comment. Extract a helper (for
+      example `expectRunsStayAt(n)`) when a third test needs it.
 
 ## 2.3 Email module
 - Read: PRD §2.4, §3.3
