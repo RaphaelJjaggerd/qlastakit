@@ -2803,9 +2803,27 @@ Ref: supastarter (study): auth, mail, organizations.
   `useLogger`), so there is one log shape (PRD §2.2; 0.5's minor).
 - Done when: tests with a test job prove a failed job is retried and a job running twice
   has its effect once.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-11-24: built pg-boss 12 jobs in `services/api/src/jobs` (`JobsService`,
+    global `JobsModule.forRoot(env)`; `AppModule.forRoot(env)` passes the validated env in).
+    The worker starts on `onApplicationBootstrap` and stops gracefully on shutdown, inside
+    the API process; the spec export never initialises the app, so it needs no database.
+    Pattern (documented at the top of `jobs.service.ts`): `register(name, handler, options)`,
+    `send(name, data)`; a throwing handler is retried (default 3 retries, 5 s, exponential
+    backoff); the handler gets `{ idempotencyKey }` = the job id, which a retry keeps, and
+    the effect dedupes on it (no effects table, per PRD 2.4). Nest's logger and the boot line
+    now go through pino (`logger.ts`, `bufferLogs` + `useLogger`; closes 0.5's minor), and
+    `index.ts` enables shutdown hooks. Tests (`jobs.api.test.ts`, real Postgres): a failed
+    job is retried until it succeeds; it stops after the retry limit; a job that runs twice
+    (effect done, then failure) has its effect once, using a fake provider that dedupes on
+    the key; plus a baseline test that `new Logger()` output is one pino JSON line.
+    `verify.sh` passes. Decisions the PRD left open: handlers take `(data, { idempotencyKey })`
+    and one job per fetch (`batchSize: 1`); polling every 0.5 s; pg-boss creates its own
+    `pgboss` schema (the test truncate only touches `public`); queues are created at
+    registration, not in a migration. Not proven: a worker shared by several API instances.
+    Stubs: none. Wish: none.
 
 ## 2.3 Email module
 - Read: PRD §2.4, §3.3

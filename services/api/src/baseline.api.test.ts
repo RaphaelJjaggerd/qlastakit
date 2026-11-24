@@ -1,6 +1,6 @@
 // The API baseline (0.5): env validation, error shape, security headers, CORS allowlist,
 // and structured logs with request ids. Each one is proven through the running app.
-import { type ArgumentsHost, HttpException } from "@nestjs/common";
+import { type ArgumentsHost, HttpException, Logger } from "@nestjs/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startApp } from "../test/harness";
 import { loadEnv } from "./env";
@@ -144,6 +144,16 @@ describe("logs and request ids", () => {
     const id = res.headers.get("x-request-id");
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     await vi.waitFor(() => expect(logged(lines).some((l) => l.req?.id === id)).toBe(true));
+  });
+
+  it("routes Nest's own logger through pino, as one JSON line", async () => {
+    const { lines, logStream } = capture();
+    await start({ env: loadEnv({ ...process.env, LOG_LEVEL: "info" }), logStream });
+    new Logger("probe").log("hello from nest");
+    const parsed = lines.map((l) => JSON.parse(l) as { msg?: string; context?: string });
+    expect(parsed).toContainEqual(
+      expect.objectContaining({ msg: "hello from nest", context: "probe" }),
+    );
   });
 
   it("reuses an incoming request id", async () => {

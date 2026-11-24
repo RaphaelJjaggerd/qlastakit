@@ -12,6 +12,7 @@ import { pino } from "pino";
 import { pinoHttp } from "pino-http";
 import { AppModule } from "./app.module";
 import { type Env, loadEnv } from "./env";
+import { PinoNestLogger } from "./logger";
 
 type Options = {
   env?: Env;
@@ -22,14 +23,18 @@ type Options = {
 // Validates the env first (a bad env throws before anything boots), then builds the app.
 export async function createApp(options: Options = {}): Promise<INestApplication> {
   const env = options.env ?? loadEnv();
-  const app = await NestFactory.create(AppModule, { logger: ["error", "warn"] });
+  const logger = pino({ level: env.LOG_LEVEL }, options.logStream);
+  // bufferLogs holds Nest's early messages until the pino logger is set, so nothing
+  // prints in Nest's plain-text format.
+  const app = await NestFactory.create(AppModule.forRoot(env), { bufferLogs: true });
+  app.useLogger(new PinoNestLogger(logger));
   app.setGlobalPrefix("api");
   app.use(helmet());
   // One JSON line per request, tagged with a request id that is also sent back as
   // `x-request-id` (an incoming id is reused, so a proxy's id carries through).
   app.use(
     pinoHttp({
-      logger: pino({ level: env.LOG_LEVEL }, options.logStream),
+      logger,
       genReqId: (req, res) => {
         const incoming = req.headers["x-request-id"];
         const id = typeof incoming === "string" && incoming.length <= 128 ? incoming : randomUUID();
