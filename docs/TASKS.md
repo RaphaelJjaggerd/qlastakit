@@ -2697,6 +2697,36 @@ Ref: supastarter (study): auth, mail, organizations.
     (read-only reference). No verdict needs an owner decision. Decisions the PRD left
     open: none. Stubs: none. Wish: none. Not verified: invite expiry default (better-auth
     default, not set in the reference).
+  - Review: approved 2026-11-24 (verify passes)
+    - Checker reran `verify.sh` (all passed). There is no runtime criterion. The checker
+      read the report's claims against `references/supastarter/`. These hold:
+      `sendEmail` catches errors and returns `false` (`packages/mail/src/util/send.ts:49`);
+      `forbiddenOrganizationSlugs` appears only in `config/`; the invitation-only plugin
+      counts `status: "pending"` without checking expiry; seat sync runs only on
+      accept-invitation and remove-member (`packages/auth/auth.ts:55`); auth emails take
+      the locale only from the cookie; the 404 membership helper exists; better-auth is
+      1.1.14; the session lasts 30 days with a 60 s cookie cache; account linking is
+      trusted for Google and GitHub only.
+    - Spec: no findings. The report covers the auth, mail, organizations and settings paths,
+      states that no verdict needs an owner decision, and the `Vetted:` line is logged.
+    - Standards:
+      - [minor] `docs/references/supastarter.md:26` ("try up to 3 times, then append a
+        short random suffix"): this misdescribes the code. `generate-slug`
+        (`packages/api/src/routes/organizations/router.ts:31`) tries the base slug, then
+        two `base-<nanoid(5)>` candidates, and answers 400 "No available slug found" if
+        all three are taken. The suffix is the retry itself, not a fallback that always
+        succeeds. 2.6a should read the code rather than this line (first project standard:
+        claim only what the code does).
+      - [minor] `docs/references/supastarter.md:41` (invitation-only defect): the plugin
+        does skip expiry, but the signup page checks `invitation.expiresAt`
+        (`apps/web/app/(saas)/auth/signup/page.tsx:39`). The gap is that the API path
+        bypasses the page check, which is narrower than the line suggests.
+      - [minor] `docs/references/supastarter.md:30` (settings inventory): it leaves out
+        account-level billing (`app/(account)/settings/billing`), passkeys
+        (`PasskeysBlock`) and set-password (`SetPassword`) under security. 3.3 should
+        re-check the inventory against `modules/saas/settings/components/`.
+    - Reference: study mode. No qlastakit code is in the diff, so there is nothing to
+      compare for copying.
 
 ## 2.1a Verify guards
 - Read: docs/STANDARDS.md, `scripts/check-tokens.mjs`, `apps/web/AGENTS.md`
