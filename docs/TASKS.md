@@ -3337,8 +3337,8 @@ Ref: supastarter (study): auth, mail, organizations.
   cannot slip in.
 - Done when: runtime: `pnpm smoke` logs no console errors, and it fails on a throwaway page
   that calls `console.error` (proved, probe removed).
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-11-24. Built: the smoke test now collects `console.error` messages and uncaught page
     errors and asserts the list is empty at the end. Source of the Base UI error:
@@ -3354,6 +3354,41 @@ Ref: supastarter (study): auth, mail, organizations.
     readiness GET rendering on the server where the relative `/api` URL cannot be fetched.
     Not in this card's scope; worth a look in 2.G.
     `pagination.tsx` already uses `nativeButton={false}` on `<a>` (role=button concern too).
+  - Review: returned 2026-11-24
+    - Spec:
+      - [must] Done when "`pnpm smoke` logs no console errors" is not met. Three checker runs of
+        `pnpm smoke` each printed 2 to 4 `[vite] (client) [console.error] TypeError: Failed to
+        fetch` lines (plus `Error in route match: __root__/`), and every run passed. They are
+        not from server rendering or the readiness GET: the tag is `(client)`, the stack is
+        `load-client.js` / `executeClientLane` on `http://localhost:3100/...` module URLs, and
+        a timeline probe (every console, `requestfailed` and main-frame `framenavigated` event
+        on the test's own page) put them inside the test body, after "Running 1 test". They
+        fire once at each sign-in: the page goes to `/` twice in a row, the root `beforeLoad`
+        (`access.ts` `loadSession` → `session.ts:41` `getSession`) is mid-fetch when the second
+        navigation aborts it (`requestfailed /api/auth/get-session net::ERR_ABORTED`), and the
+        aborted fetch is logged as an error by the document being replaced. So the source is
+        the app's sign-in navigation, which is in scope: the card is "smoke logs no console
+        errors".
+      - [must] `e2e/smoke.spec.mts:29-33`: the guard does not do what its comment says ("Any
+        console.error ... fails the run"). `page.on("console")` misses errors logged by a
+        document that is being navigated away, and those are the errors this run really
+        produces. Either stop the abort at the source (one navigation after sign-in, or a
+        session load that does not treat an aborted fetch as a route error) or catch these
+        too (for example fail on the dev server's forwarded `(client) [console.error]` output
+        as well). Prove it red with an error logged during a navigation, not only with a
+        steady-state `page.evaluate(() => console.error(...))`.
+    - Standards:
+      - [minor] Log Wish: "once at web-server start, before the test body runs ... the dev
+        server's own readiness GET rendering on the server" is contradicted by the output it
+        quotes (`(client)` tag, client-lane stack, 2 to 4 per run, not once). A log line claims
+        only what was shown (Project standards, first line).
+      - `stacked-side-nav.tsx:73-80`: the plain `Link` with `buttonVariants` is a sound fix.
+        No Base UI `nativeButton` error appears in the smoke output any more, and the rail
+        renders on `/` in the run.
+    - Repeat: second card in a row (2.4a, now 2.4b2) where a console error the smoke run prints
+      was passed over because the run went green. Same family as 1.3 (a runtime "renders"
+      approved from a partial run). For 2.G: the smoke gate should treat forwarded browser
+      console errors in the dev-server output as failures, not just the page listener.
 
 ## 2.4c Password reset and auth limits
 - Read: PRD §2.2, §2.3, §3.5, §6
