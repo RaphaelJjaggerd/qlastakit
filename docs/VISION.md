@@ -61,3 +61,45 @@ Light shape, get managed Postgres and realtime already wired.
 - `AGENTS.md` and the recipes are part of the product, not documentation on the side.
 - Nothing in the kit may assume it is the only project in the world: no hardcoded
   names, domains or secrets.
+
+## Built-in services, swappable providers
+
+Qlastabase gets projects from idea to production fast, on clean code, not AI slop.
+Part of that is not making builders sign up for five services on day one.
+
+How it works:
+
+- The kit uses third-party services today (Resend, Stripe, R2...), each behind a
+  small interface with swappable adapters.
+- Later, Qlastabase adds its own simplified services as one more adapter each, and
+  new projects default to them.
+- When a project outgrows a built-in service, the builder switches to the bigger
+  provider by changing config. No code changes.
+
+Rules:
+
+- Built-in services speak standard protocols (S3 API, plain Postgres, the same send
+  interface for email), so leaving Qlastabase is a config change plus a data export.
+  Being easy to leave is part of why people will trust it enough to start.
+- Build in-house only what is a commodity:
+
+| Service | Built-in? | Why |
+|---|---|---|
+| Postgres, storage, jobs, cache | Yes | Host open-source pieces (Postgres, MinIO or Garage, pg-boss, Valkey) |
+| Email | Wrap, don't build | Deliverability is the hard part; build a thin layer on Amazon SES |
+| Payments | Never | Licensing, fraud and compliance stay with Stripe, Paystack or Polar |
+
+### Auth providers
+
+Auth is swappable too: Better Auth (default), Clerk, Kinde or WorkOS.
+
+- Core depends on a small identity interface (current user, current org, role),
+  never on an auth library's types.
+- Better Auth runs in-app and stores users in our own Postgres. Hosted providers
+  keep users on their servers, so their adapter mirrors users and orgs into our
+  database through their webhooks, and the rest of the app reads only our tables.
+- Organization and role models differ between providers. Each adapter maps the
+  provider's model onto ours (owner, admin, member, one owner per org). Where a
+  provider can't express a rule, the adapter says so; it never weakens the rule.
+- Only Better Auth ships in v1. Other providers are added after v1, one adapter at a
+  time, when a project needs them.

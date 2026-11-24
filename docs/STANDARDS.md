@@ -39,6 +39,8 @@ Two rules decide what goes in this file:
 - "From memory", "using only the recipe", "through the running app" and similar claims in a
   log say so only if that is how it was done (0.5, 0.6, 1.7: a recipe run that was not run
   from the recipe alone).
+- Core and features never import a vendor's types or SDK (auth, email, payments, storage).
+  Only that vendor's adapter does. A vendor type outside its adapter is a review [must].
 
 ## Smell baseline
 
