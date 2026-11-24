@@ -2894,8 +2894,8 @@ Ref: supastarter (study): auth, mail, organizations.
 - Sign-off (owner, after close): the sending subdomain is verified on Resend, a Resend
   API key and a from address are in the local env, and one real email was sent through
   `resend`.
-- Status: done
-- Retries: 1
+- Status: todo
+- Retries: 2
 - Log:
   - 2026-11-24: built email. Core holds only types (`packages/ts/core/src/email`:
     `EmailTemplates` name-to-data map, `EmailRequest`, `SendEmail`). New
@@ -2972,6 +2972,38 @@ Ref: supastarter (study): auth, mail, organizations.
     not proven past that); `renderEmail` keeps taking the full request and ignores the key.
     Not run: the new test against the old code. Stubs: none. Wish: none. `verify.sh` passes.
     Awaiting sign-off (unchanged): owner sends one real email through `resend`.
+  - Review: returned 2026-11-24 (verify FAILS: 3 of 68 tests, all in `email.api.test.ts >
+    send job`, "timed out waiting"). The design fix itself is right: `idempotencyKey` is on
+    core's `EmailRequest`, `sendEmail` uses a deterministic job id from it, the console file
+    name can no longer be a path, and the UUID v5 bit layout is correct. The tests are not
+    repeatable.
+    - Spec:
+      - [must] `email.api.test.ts:112,136,158` with `test/setup.ts:9-15`: the send-job tests
+        pass fixed keys (`retry-1`, `twice-1`, `../escape/attempt`), and `jobIdForKey` makes
+        the same job id from each on every run. `setup.ts` truncates only the `public`
+        schema, so last run's jobs stay in `pgboss.job`. On the next run pg-boss queues
+        nothing for those ids, `JobsService.send` (`jobs.service.ts:88-90`) returns the id
+        without a word, no handler runs, and every `waitFor` times out. The suite passes once
+        per database and then fails. That is why the log's "`verify.sh` passes" held for the
+        builder's run and not for this one. Fix: give each test its own key (for example
+        `` `retry-${randomUUID()}` ``, the way every test already uses its own address), or
+        clear pg-boss jobs in `setup.ts`. The second fix also protects every later job test
+        that picks its own id. Then run `verify.sh` twice in a row, without resetting the
+        database, and log that you did.
+    - Standards:
+      - [minor] `email.api.test.ts:167`: the file-name assertion recomputes the expected
+        name with `jobIdForKey`, the function under test. Assert what the comment claims
+        instead: the name is a UUID followed by `.html` and does not contain the key.
+      - [minor] `jobs.service.ts:90`: pg-boss also returns null when a `singletonKey` or
+        throttle drops the send. With an `id` set, that case now returns an id for a job
+        that does not exist. No caller passes those options today. A comment should say the
+        fallback assumes the only reason for null is an existing id.
+      - [minor] For 2.4b, not this card: a key now dedupes for as long as pg-boss keeps the
+        job. A caller that wants a second, real email (such as "resend verification") must
+        pass a new key. Say this in the `SendEmail` comment so the first caller sees it.
+    - Recurring: a log that says verify passes when it passed only once is the "log claims
+      only what is true" standard again (0.4b, 0.5, 1.7, 2.2, 2.3 return 1). A phase-gate
+      candidate check: `verify.sh` runs the API tests twice against the same database.
 
 ## 2.4a Sign up and sign in
 - Read: PRD §2.2, §2.3, §2.6, §3.3, §3.5
