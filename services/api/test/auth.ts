@@ -2,7 +2,7 @@
 // send as a `cookie` header. Every call uses its own address (PRD 6).
 import { randomUUID } from "node:crypto";
 
-export async function signIn(baseUrl: string, email = `${randomUUID()}@example.com`) {
+export async function signUpUser(baseUrl: string, email = `${randomUUID()}@example.com`) {
   const password = "correct horse battery staple";
   const res = await fetch(`${baseUrl}/auth/sign-up/email`, {
     method: "POST",

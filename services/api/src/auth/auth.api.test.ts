@@ -1,6 +1,6 @@
 // Better Auth mounted at /api/auth: sign up, session, sign out, sign in.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { signIn } from "../../test/auth";
+import { signUpUser } from "../../test/auth";
 import { startApp } from "../../test/harness";
 
 let app: Awaited<ReturnType<typeof startApp>>;
@@ -17,7 +17,7 @@ const json = (body: unknown, cookie = "") => ({
 
 describe("auth API on real Postgres", () => {
   it("signs up, reads the session, signs out and signs in again", async () => {
-    const { cookie, email, password } = await signIn(app.baseUrl);
+    const { cookie, email, password } = await signUpUser(app.baseUrl);
 
     const session = await fetch(`${app.baseUrl}/auth/get-session`, { headers: { cookie } });
     const body = (await session.json()) as { user: { email: string; id: string } };
@@ -36,7 +36,7 @@ describe("auth API on real Postgres", () => {
   });
 
   it("refuses a wrong password and a duplicate address", async () => {
-    const { email, password } = await signIn(app.baseUrl);
+    const { email, password } = await signUpUser(app.baseUrl);
     const wrong = await fetch(
       `${app.baseUrl}/auth/sign-in/email`,
       json({ email, password: `${password}x` }),
@@ -48,6 +48,9 @@ describe("auth API on real Postgres", () => {
       `${app.baseUrl}/auth/sign-up/email`,
       json({ name: "Dup", email, password }),
     );
-    expect(again.ok).toBe(false);
+    expect(again.status).toBe(422);
+    expect(((await again.json()) as { code: string }).code).toBe(
+      "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
+    );
   });
 });

@@ -57,6 +57,13 @@ test("the sign-in screen shows only message-file text", async () => {
   expectOnlyMessages(container);
 });
 
+test("the sign-up screen shows only message-file text", async () => {
+  const { container } = await renderAt("/sign-up", null);
+  await screen.findByRole("heading", { name: "⟦Create account⟧" });
+  expect(screen.getByLabelText("⟦Name⟧")).toBeInTheDocument();
+  expectOnlyMessages(container);
+});
+
 test("the access-denied screen shows only message-file text", () => {
   const { container } = render(<AccessDenied />);
   expect(screen.getByText("⟦Access denied⟧")).toBeInTheDocument();

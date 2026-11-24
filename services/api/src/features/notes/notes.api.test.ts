@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { signIn } from "../../../test/auth";
+import { signUpUser } from "../../../test/auth";
 import { startApp } from "../../../test/harness";
 
 let app: Awaited<ReturnType<typeof startApp>>;
@@ -10,7 +10,7 @@ beforeAll(async () => {
 afterAll(() => app.close());
 // Tables are emptied before every test, so each test signs up its own user.
 beforeEach(async () => {
-  cookie = (await signIn(app.baseUrl)).cookie;
+  cookie = (await signUpUser(app.baseUrl)).cookie;
 });
 
 const get = () => fetch(`${app.baseUrl}/notes`, { headers: { cookie } });

@@ -22,8 +22,8 @@ const schema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   // Better Auth (PRD 2.3). The URL is the public origin the browser uses (it is also the
   // trusted origin for cookie requests); the secret signs cookies. The .env.example value
-  // is for local dev and tests only.
-  BETTER_AUTH_URL: z.url().default("http://localhost:3000"),
+  // is for local dev and tests only. Only development may leave the URL out (checked below).
+  BETTER_AUTH_URL: z.url().optional(),
   BETTER_AUTH_SECRET: z.string().min(32),
   // Email (PRD 2.4): `console` prints a line and saves the HTML; `resend` sends for real.
   EMAIL_ADAPTER: z.enum(["console", "resend"]).default("console"),
@@ -36,27 +36,39 @@ const schema = z.object({
 
 // Cross-field rules: a provider's keys only when it is selected, and no stand-in adapter
 // in production (verification and reset emails would vanish without an error).
-const checked = schema.superRefine((env, ctx) => {
-  if (env.EMAIL_ADAPTER === "resend") {
-    for (const key of ["EMAIL_FROM", "RESEND_API_KEY"] as const) {
-      if (!env[key])
-        ctx.addIssue({
-          code: "custom",
-          path: [key],
-          message: `required when EMAIL_ADAPTER=resend`,
-        });
+const checked = schema
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV !== "development" && !env.BETTER_AUTH_URL) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["BETTER_AUTH_URL"],
+        message: "required outside development (the public origin of the app)",
+      });
     }
-  }
-  if (env.NODE_ENV === "production" && env.EMAIL_ADAPTER === "console") {
-    ctx.addIssue({
-      code: "custom",
-      path: ["EMAIL_ADAPTER"],
-      message: "must not be console when NODE_ENV=production (emails would never be sent)",
-    });
-  }
-});
+    if (env.EMAIL_ADAPTER === "resend") {
+      for (const key of ["EMAIL_FROM", "RESEND_API_KEY"] as const) {
+        if (!env[key])
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: `required when EMAIL_ADAPTER=resend`,
+          });
+      }
+    }
+    if (env.NODE_ENV === "production" && env.EMAIL_ADAPTER === "console") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["EMAIL_ADAPTER"],
+        message: "must not be console when NODE_ENV=production (emails would never be sent)",
+      });
+    }
+  })
+  .transform((env) => ({
+    ...env,
+    BETTER_AUTH_URL: env.BETTER_AUTH_URL ?? "http://localhost:3000",
+  }));
 
-export type Env = z.infer<typeof schema>;
+export type Env = z.output<typeof checked>;
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
   const parsed = checked.safeParse(source);

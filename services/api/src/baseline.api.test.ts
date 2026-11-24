@@ -30,6 +30,15 @@ describe("env validation", () => {
     await expect(startApp()).rejects.toThrow(/refusing to boot[\s\S]*DATABASE_URL/);
   });
 
+  it("needs BETTER_AUTH_URL outside development and defaults it only in development", () => {
+    const { BETTER_AUTH_URL: _unset, ...rest } = process.env;
+    expect(() => loadEnv({ ...rest, NODE_ENV: "production" })).toThrow(/BETTER_AUTH_URL/);
+    expect(() => loadEnv({ ...rest, NODE_ENV: "test" })).toThrow(/BETTER_AUTH_URL/);
+    expect(loadEnv({ ...rest, NODE_ENV: "development" }).BETTER_AUTH_URL).toBe(
+      "http://localhost:3000",
+    );
+  });
+
   it("boots from the committed .env.example values alone", async () => {
     // The vitest setup loads .env.example into the process env.
     expect(loadEnv().CORS_ORIGINS).toEqual([]);

@@ -1,5 +1,5 @@
 // The session behind an interface, backed by Better Auth's httpOnly cookie session.
-import { createServerFn } from "@tanstack/react-start";
+import { createServerOnlyFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import type { WebAuthClient } from "./auth-client";
 
@@ -13,17 +13,20 @@ export interface Session {
 export interface SessionSource {
   get(): Promise<Session | null>;
   signOut(): Promise<void>;
+  /** Resolve to Better Auth's error code on failure (`""` when it sent none), null on success. */
+  signIn(email: string, password: string): Promise<string | null>;
+  signUp(name: string, email: string, password: string): Promise<string | null>;
 }
 
 // On the server the before-load check has no browser cookie of its own: forward the one on
 // the incoming request (PRD 3.3). In the browser the cookie goes with the request itself.
-const incomingCookie = createServerFn({ method: "GET" }).handler(
-  () => getRequestHeader("cookie") ?? null,
-);
+// Server-only, not a server function: a server function is a public RPC endpoint any page
+// script can call, and it would hand the httpOnly session token back to the browser.
+const incomingCookie = createServerOnlyFn(() => getRequestHeader("cookie") ?? null);
 
-async function forwardedHeaders(): Promise<Record<string, string>> {
+function forwardedHeaders(): Record<string, string> {
   if (typeof window !== "undefined") return {};
-  const cookie = await incomingCookie();
+  const cookie = incomingCookie();
   return cookie ? { cookie } : {};
 }
 
@@ -35,13 +38,21 @@ export function createAuthSession(client: WebAuthClient): SessionSource {
   return {
     get: async () => {
       const { data } = await client.getSession({
-        fetchOptions: { headers: await forwardedHeaders() },
+        fetchOptions: { headers: forwardedHeaders() },
       });
       if (!data) return null;
       return { user: { name: data.user.name, email: data.user.email }, authority: [] };
     },
     signOut: async () => {
       await client.signOut();
+    },
+    signIn: async (email, password) => {
+      const { error } = await client.signIn.email({ email, password });
+      return error ? (error.code ?? "") : null;
+    },
+    signUp: async (name, email, password) => {
+      const { error } = await client.signUp.email({ name, email, password });
+      return error ? (error.code ?? "") : null;
     },
   };
 }

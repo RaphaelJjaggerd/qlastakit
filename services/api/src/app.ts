@@ -32,7 +32,9 @@ export async function createApp(options: Options = {}): Promise<INestApplication
   // bufferLogs holds Nest's early messages until the pino logger is set, so nothing
   // prints in Nest's plain-text format.
   // Nest's body parser is off: Better Auth reads the raw body itself, so its handler is
-  // mounted before express.json() below (Better Auth docs, Express integration).
+  // mounted before express.json() below, as the Express integration page says
+  // (https://www.better-auth.com/docs/integrations/express, read 2026-11-24). That page has
+  // no NestJS section; `bodyParser: false` is our own choice so Nest never consumes the body.
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env), {
     bufferLogs: true,
     bodyParser: false,

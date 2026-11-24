@@ -3,7 +3,11 @@
 import { createWebAuthClient } from "./auth-client";
 import { createAuthSession, type Session, type SessionSource } from "./session";
 
-export function sessionFor(session: Pick<Session, "user"> | null): SessionSource {
+export function sessionFor(
+  session: Pick<Session, "user"> | null,
+  // Answers every other request (sign-in, sign-up) the form tests make.
+  other?: typeof globalThis.fetch,
+): SessionSource {
   const now = new Date().toISOString();
   const body = session && {
     session: {
@@ -16,10 +20,12 @@ export function sessionFor(session: Pick<Session, "user"> | null): SessionSource
     },
     user: { id: "u1", emailVerified: false, createdAt: now, updatedAt: now, ...session.user },
   };
-  const fetch: typeof globalThis.fetch = async () =>
-    new Response(JSON.stringify(body), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    });
+  const fetch: typeof globalThis.fetch = async (input, init) =>
+    other && !new Request(input, init).url.endsWith("/get-session")
+      ? other(input, init)
+      : new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
   return createAuthSession(createWebAuthClient({ fetch }));
 }

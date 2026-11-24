@@ -4,13 +4,8 @@ import { Button, Input, Label } from "@qlastakit/ui";
 import { Link, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { createWebAuthClient } from "@/auth-client";
 import { appConfig } from "@/config/app.config";
 import type { MessageKey } from "@/i18n";
-
-// One client per page load; it holds no state beyond Better Auth's own atoms.
-let client: ReturnType<typeof createWebAuthClient> | undefined;
-const authClient = () => (client ??= createWebAuthClient());
 
 const ERROR_KEYS: Record<string, MessageKey> = {
   INVALID_EMAIL_OR_PASSWORD: "auth.error.invalidCredentials",
@@ -38,12 +33,14 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     const password = field(form, "password");
     setPending(true);
     setError(null);
-    const { error: failure } = signUp
-      ? await authClient().signUp.email({ name: field(form, "name"), email, password })
-      : await authClient().signIn.email({ email, password });
+    // The router's session source owns the Better Auth client, the same one sign-out uses.
+    const { sessionSource } = router.options.context;
+    const failure = signUp
+      ? await sessionSource.signUp(field(form, "name"), email, password)
+      : await sessionSource.signIn(email, password);
     setPending(false);
-    if (failure) {
-      setError(ERROR_KEYS[failure.code ?? ""] ?? "auth.error.generic");
+    if (failure !== null) {
+      setError(ERROR_KEYS[failure] ?? "auth.error.generic");
       return;
     }
     await router.invalidate();

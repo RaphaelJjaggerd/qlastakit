@@ -1,6 +1,6 @@
-// The guard and layout tests the PRD (3.5) names, run against the real Better Auth client (its network answered by a fake fetch). The guard
-// tests use the real route tree (the denied one a small tree of its own, since no real route
-// needs an authority yet). The layout tests render with `renderToString`, which runs no
+// The guard and layout tests the PRD (3.5) names, run against the real Better Auth client (its
+// network answered by a fake fetch). The guard tests use the real route tree (the denied one a
+// small tree of its own, since no real route needs an authority yet). The layout tests render with `renderToString`, which runs no
 // effects, so the markup is the first render; RTL `render()` flushes effects before it returns
 // and could not tell a derived layout from one an effect writes.
 import { render, screen } from "@testing-library/react";
@@ -27,9 +27,10 @@ vi.mock("@qlastakit/api-client", async (importOriginal) => ({
   configureApi: () => {},
 }));
 
+// Real sessions carry no roles until 2.6b, so this one has none either.
 const member: Session = {
   user: { name: "Mia Member", email: "mia@example.com" },
-  authority: ["member"],
+  authority: [],
 };
 
 async function loaded(path: string, session: Session | null) {

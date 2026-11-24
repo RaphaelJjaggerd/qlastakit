@@ -3061,7 +3061,7 @@ Ref: supastarter (study): auth, mail, organizations.
 - Done when: 1.5's "a protected route never renders without a session" web test passes
   again, now against the real Better Auth session (same test, stub replaced); runtime:
   the smoke test signs up, signs in and creates a note.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-11-24: built Better Auth 1.7.28 in the API (`services/api/src/auth/`: `auth.ts`,
@@ -3158,6 +3158,47 @@ Ref: supastarter (study): auth, mail, organizations.
       "claims only what is true" standard (0.4b, 0.5, 1.7, 2.3). The PRD §3.5 docs citation
       can be checked mechanically: a verify or `/task` check could require a docs URL in
       the log of any card that §3.5 names.
+  - 2026-11-24 (retry 2): fixed both [must]s and every minor. (1) Cookie leak: `session.ts`
+    no longer uses `createServerFn`; the incoming cookie is read by `createServerOnlyFn`
+    and only forwarded to the API's `get-session` on the server, so no RPC endpoint exists
+    to return it. New `session.test.ts` (fails on the old code, which called
+    `createServerFn` at load): no server function is registered, and on the server the
+    cookie reaches the API request while `get()` returns only the user. Not re-probed in a
+    browser: the old endpoint no longer exists in the source; the smoke run passes.
+    (2) Current docs read 2026-11-24, checked against the code:
+    https://www.better-auth.com/docs/installation (env vars, `emailAndPassword`, React
+    client from `better-auth/react`), https://www.better-auth.com/docs/integrations/express
+    (`app.all("/api/auth/*splat", toNodeHandler(auth))` for Express 5, mounted before
+    `express.json()`: matches `app.ts`; the page has no NestJS section, so
+    `bodyParser: false` is our choice and the comment now says so),
+    https://www.better-auth.com/docs/adapters/drizzle (`drizzleAdapter(db, { provider: "pg" })`;
+    `schema` is only needed for different table names, passing it is harmless; the page
+    now imports from `@better-auth/drizzle-adapter`, while the installation page and our
+    code use `better-auth/adapters/drizzle`, which 1.7.28 still exports and which resolves
+    to that package; left as is, switch when the old path is dropped),
+    https://www.better-auth.com/docs/reference/options (`advanced.database.generateId:
+    "uuid"` is current; `baseURL` explicit, `trustedOrigins` defaults to it, `basePath`
+    default `/api/auth`: all as ours),
+    https://www.better-auth.com/docs/concepts/client (`createAuthClient({ baseURL })`; it
+    documents no `getSession` with `fetchOptions.headers`, we rely on the installed types
+    for that call; it works in the tests and smoke), and
+    https://www.better-auth.com/docs/integrations/tanstack (server read of the session is
+    `auth.api.getSession({ headers: getRequestHeaders() })` in a server function; we may
+    not import the API's `auth` into the web app, so we call `get-session` over HTTP with
+    the forwarded cookie instead; its `tanstackStartCookies` plugin is for Better Auth
+    mounted inside TanStack Start, not our case). No code differences needed. (3) Minors:
+    2.6a's Build now carries the web client's `personal` declaration; `signIn` test helper
+    renamed `signUpUser`; `auth-form.tsx` takes its client from the router context (the
+    `SessionSource` gained `signIn`/`signUp`, returning Better Auth's error code), with
+    `auth-form.test.tsx` (wrong password, duplicate address, short password, unknown code
+    shows the generic message) and a `/sign-up` pseudo-locale test; the `shell.test.tsx`
+    fixture drops its dead `["member"]` authority (header rewrapped);
+    `BETTER_AUTH_URL` is required outside development (`env.ts`, tested in
+    `baseline.api.test.ts`), and defaults to `localhost:3000` only in development; the
+    duplicate-address test asserts 422 and `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`.
+    Decision the PRD left open: sign-in and sign-up go through `SessionSource`, not a
+    second client. Stubs: none. Wish: a verify check that a card naming PRD §3.5 has a docs
+    URL in its log (the reviewer's suggestion). `verify.sh` and `pnpm smoke` pass.
 
 ## 2.4b Email verification
 - Read: PRD §2.3, §2.4
@@ -3201,7 +3242,9 @@ Ref: supastarter (study): auth, mail, organizations.
   `personal` boolean on organization (declared to Better Auth as an additional field;
   confirm a boolean works, else a text flag). A user-create hook makes the org (named
   after the user, slug generated, no slug in URLs); a session-create hook sets it active;
-  `disableOrganizationDeletion` on.
+  `disableOrganizationDeletion` on. Carried from 2.4a: the web auth client
+  (`apps/web/src/auth-client.ts`) declares `personal` by hand, never importing the
+  server's `auth` type.
 - Done when: an API test proves a new user has exactly one personal org and a new
   session is active in it.
 - Status: todo
