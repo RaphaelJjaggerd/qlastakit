@@ -2775,6 +2775,24 @@ Ref: supastarter (study): auth, mail, organizations.
     only, not object properties named `title` or `label`. Stubs: none. Wish: a Bash tool
     that allows `echo >>`, `printf` and `python` in a compound command for fixtures and
     probes; a root `check` that also reads `scripts/` for the fixtures rule.
+- Review: approved 2026-11-24. `scripts/verify.sh` passes. The reviewer re-ran every fixture
+  line alone (no parse error hides a miss) and ran the four real-form probes plus a
+  fixtureless `scripts/check-zzprobe.mjs`; each failed as it should, and all were reverted.
+  - [minor] Spec: the log says the `check-stale-refs.mjs` probe mode "now applies both rules"
+    and that before, rule 2 reached "only files from the repo scan". The old code already
+    set both `guides` and `urlFiles` to `args`, so this mode did not change. The first project standard
+    says a log claims only what the code does. This keeps recurring (0.4b, 0.5, 1.7).
+  - [minor] Standards: `scripts/verify.sh:29` says "This loop is the only inline check", but
+    the test-script grep and the contract-drift check are inline too.
+  - [minor] Standards (possible duplicated code): the fixture self-test block and `fail()`
+    are the same shape in `check-icons.mjs:62-74`, `check-i18n.mjs:96-108` and
+    `check-stale-refs.mjs:133-145`, and `check-tokens.mjs` already has one. With four copies, pull them into one helper.
+  - [minor] `scripts/check-i18n.mjs` misses a literal inside a conditional
+    (`{cond ? "Yes" : "No"}`, `placeholder={c ? "A" : "B"}`) and a template with a
+    substitution. The card asks only for string literals, so this is a wish for later.
+    `SKIP_NAMES` drops every folder named `dev` under `src`, not only `src/dev`.
+  - [minor] The fixtures loop (`verify.sh:30`) sees only `scripts/check-*.mjs`, so a
+    `check-*.sh` ban would escape it.
 
 ## 2.2 Jobs
 - Read: PRD §2.2, §2.4, §3.3
