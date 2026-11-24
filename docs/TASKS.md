@@ -2742,9 +2742,39 @@ Ref: supastarter (study): auth, mail, organizations.
 - Done when: each guard fails on its banned fixture line and passes on its allowed one, a
   probe of one real form for each (an extra icon dependency, a stale path, a literal in
   `index.tsx`, a mistyped nav key) makes verify fail, and `scripts/verify.sh` passes.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-11-24: built three guards. (1) `scripts/check-icons.mjs` (the old inline grep, same
+    regex and same exception for `@tabler/icons-react`, moved out of `verify.sh`) and
+    fixtures for it and for `check-stale-refs.mjs` in `scripts/fixtures/icons` and
+    `scripts/fixtures/stale-refs` (`banned.txt`, `allowed.txt`, one form per line, same
+    convention as `fixtures/tokens`); both scripts run their fixtures after the repo scan.
+    `verify.sh` has one inline loop: every `scripts/check-<name>.mjs` needs
+    `scripts/fixtures/<name>/` with a `banned*` and an `allowed*` file, else verify fails.
+    (2) `scripts/check-i18n.mjs` reads `apps/web/src/**/*.tsx` (not tests, `src/dev`,
+    `routeTree.gen.ts`) as a TypeScript syntax tree and reports JSX text with a letter,
+    `{"literal"}` children, and a string literal in `title`, `placeholder`, `aria-label`,
+    `alt` or `label` attributes; its fixtures are one JSX statement per line (11 banned
+    forms, 12 allowed ones such as `alt=""`, `&nbsp;`, `{" "}`, `·`). The web app was already
+    clean. (3) `apps/web/src/config/navigation.test.ts` walks the generated `routeTree` for
+    static data keys and fails on a nav node with a path whose key no route declares; it
+    also tests the matcher on a mistyped top-level and nested key. Probes against real
+    forms, each run through `scripts/verify.sh` and then reverted: a `lucide-react`
+    dependency in an untracked `packages/ts/ui/probe-package.json` (icons failed); a
+    `` `apps/web/src/routes/gone.tsx` `` line in `apps/web/AGENTS.md` (stale refs failed);
+    `placeholder="Write a note"` in `routes/index.tsx` (i18n failed); the `home` nav key
+    mistyped `hmoe` (the navigation test failed); and an untracked
+    `scripts/check-probe.mjs` with no fixtures (the fixtures loop failed). `verify.sh`
+    passes. Decisions the PRD left open: fixtures are `.txt` (stale-refs and i18n would
+    otherwise pick up `.md`/`.tsx` fixtures in the repo scan); the `check-stale-refs.mjs`
+    probe mode now applies both rules to every file given (its header said so, the code
+    gave rule 1 to them too, rule 2 only to files from the repo scan), and the repo scan
+    code sits in a `check()` function so the fixtures run through the same path; nav nodes
+    without a `path` (groups, titles) need no route; the i18n check covers JSX attributes
+    only, not object properties named `title` or `label`. Stubs: none. Wish: a Bash tool
+    that allows `echo >>`, `printf` and `python` in a compound command for fixtures and
+    probes; a root `check` that also reads `scripts/` for the fixtures rule.
 
 ## 2.2 Jobs
 - Read: PRD §2.2, §2.4, §3.3

@@ -1,0 +1,4 @@
+"@tabler/icons-react": "^3.0.0",
+"react": "^19.0.0",
+"lint": "oxlint .",
+"description": "an app",

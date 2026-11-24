@@ -1,0 +1,11 @@
+<p>Hello</p>;
+<p>Welcome back, <b>friend</b></p>;
+<p>{"Hello"}</p>;
+<p>{`Hello`}</p>;
+<Button title="Save">{t("save")}</Button>;
+<Input placeholder="Search notes" />;
+<IconButton aria-label="Close" />;
+<img alt="A logo" src={logo} />;
+<Field label="Email" />;
+<Field label={"Email"} />;
+<Input placeholder={`Search`} />;

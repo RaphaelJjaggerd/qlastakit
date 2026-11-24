@@ -1,0 +1,12 @@
+<p>{t("home.title")}</p>;
+<Button title={t("save")}>{t("save")}</Button>;
+<Input placeholder={t("search.placeholder")} />;
+<IconButton aria-label={t("close")} />;
+<img alt="" src={logo} />;
+<Field label={label} />;
+<p>&nbsp;</p>;
+<p>{" "}</p>;
+<span>·</span>;
+<span>/</span>;
+<Input className="flex gap-2" type="text" name="title" />;
+<div data-testid="note-list">{count}</div>;

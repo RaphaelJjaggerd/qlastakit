@@ -1,0 +1,7 @@
+See `apps/web/src/routes/gone-page.tsx` for the page.
+The notes logic is in `packages/ts/core/src/notes/missing.ts:12`.
+Edit `services/api/src/features/notes/service.ts` first.
+Run `scripts/no-such-script.sh` before committing.
+The recipe `docs/recipes/no-such-recipe.md` explains it.
+The API is at http://localhost:8787/notes.
+Open localhost:8787 in the browser.

@@ -24,20 +24,21 @@ run() {
 run typecheck pnpm typecheck
 run lint      pnpm lint
 
+# Card 2.1a: every scripts/check-<name>.mjs ban has fixtures in scripts/fixtures/<name>/
+# (a banned* and an allowed* file) that the check runs against itself. A new check without
+# them fails here, so a ban cannot ship unproved. This loop is the only inline check.
+for check in scripts/check-*.mjs; do
+  name=${check#scripts/check-}; name=${name%.mjs}
+  dir=scripts/fixtures/$name
+  if ! ls "$dir"/banned* >/dev/null 2>&1 || ! ls "$dir"/allowed* >/dev/null 2>&1; then
+    echo "fixtures: FAILED, $check has no banned and allowed fixtures in $dir/"
+    exit 1
+  fi
+done
+echo "fixtures: every check has its fixtures"
+
 # PRD 3.5: one icon set. Tabler only; any other icon dependency fails.
-# General rule: any dependency name containing "icon", plus the shadcn icon libraries
-# (lucide, hugeicons, phosphor, remixicon) and the other known sets, except Tabler's.
-# Reads tracked and not-yet-added package.json files, so a new package is checked
-# before its first commit.
-icons=$(git ls-files --cached --others --exclude-standard '*package.json' \
-  | xargs grep -nEi '"[^"]*(icon|lucide|phosphor|remix|feather|fontawesome)[^"]*"[[:space:]]*:' \
-  | grep -v '"@tabler/icons-react"' || true)
-if [ -n "$icons" ]; then
-  echo "icons: FAILED, a second icon dependency (only @tabler/icons-react is allowed):"
-  echo "$icons"
-  exit 1
-fi
-echo "icons: one icon set"
+node scripts/check-icons.mjs || exit 1
 
 # PRD 2.5 / 3.5: token purity. No hardcoded color, shadow or surface in components
 # or the web app; they come from theme.css tokens.
@@ -45,6 +46,9 @@ node scripts/check-tokens.mjs || exit 1
 
 # Card 1.8: committed guides and config must not point at paths or URLs that moved.
 node scripts/check-stale-refs.mjs || exit 1
+
+# Card 2.1a: visible text in the web app is a message key, never a literal.
+node scripts/check-i18n.mjs || exit 1
 
 # No tests exist yet; the Phase 0 test-harness card adds a root "test" script.
 if grep -qE '"test"[[:space:]]*:' package.json; then
