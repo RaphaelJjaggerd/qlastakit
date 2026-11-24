@@ -2803,7 +2803,7 @@ Ref: supastarter (study): auth, mail, organizations.
   `useLogger`), so there is one log shape (PRD §2.2; 0.5's minor).
 - Done when: tests with a test job prove a failed job is retried and a job running twice
   has its effect once.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-11-24: built pg-boss 12 jobs in `services/api/src/jobs` (`JobsService`,
@@ -2856,6 +2856,17 @@ Ref: supastarter (study): auth, mail, organizations.
       - [minor] `jobs.api.test.ts:70`: "gives up after the retry limit" proves that no third
         run happens with a fixed 3 s sleep. That is enough at `retryDelay: 1`. If the delay
         changes, check that the sleep is still longer than the next backoff.
+  - 2026-11-24 (retry 2): fixed the [must]s and minors. `work()` now calls `updateQueue`
+    after `createQueue` with the same options, so the code's retry options win on every
+    registration, not only when the queue row is first created. New test: a first
+    `JobsService` registers `test-reconfig` with `retryLimit: 0`, stops; a fresh one on the
+    same database registers it with `retryLimit: 1`, and a failing job runs twice (not once).
+    I did not run the test against the old code to see it red. The header comment now says
+    what ships (defaults 3 retries, 5 s, per-job override, code options rewritten on each
+    registration). `start()` no longer double-starts a worker: a `working` set records queues
+    with a worker, and `start()` skips them (cleared on shutdown). `startJobs` in the test is
+    no longer `async`; a comment on the give-up test says the 3 s sleep must exceed the next
+    backoff. Stubs: none. Wish: none. `verify.sh` passes.
 
 ## 2.3 Email module
 - Read: PRD §2.4, §3.3

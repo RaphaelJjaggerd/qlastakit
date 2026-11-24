@@ -3,8 +3,10 @@
 // The job pattern every later job follows:
 //  1. A job is a named queue plus a handler: `jobs.register(name, handler)` at module init,
 //     `jobs.send(name, data)` to enqueue.
-//  2. Retries: a handler that throws is retried (default 3 retries, exponential backoff).
-//     Options per job can override this.
+//  2. Retries: a handler that throws is retried (default 3 retries, 5 s, exponential
+//     backoff). `register(..., { retryLimit, retryDelay })` overrides this per job. The
+//     options in code win on every registration: they are written to the queue row each
+//     time, so changing them takes effect in databases where the queue already exists.
 //  3. Idempotency: the handler gets the job id as `idempotencyKey`. A retry is the same job
 //     with the same id, so an effect that dedupes on that key (Resend's `Idempotency-Key`
 //     header, the console adapter's file name) happens once even if the job runs twice.
@@ -43,6 +45,7 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
   private readonly log = new Logger("jobs");
   private readonly boss: PgBoss;
   private readonly registered = new Map<string, Registered>();
+  private readonly working = new Set<string>();
   private started = false;
 
   constructor(@Inject(ENV) env: Pick<Env, "DATABASE_URL">) {
@@ -73,7 +76,10 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
     if (this.started) return;
     await this.boss.start();
     this.started = true;
-    for (const name of this.registered.keys()) await this.work(name);
+    // Skip names that already have a worker (a register() that landed after the flag).
+    for (const name of [...this.registered.keys()]) {
+      if (!this.working.has(name)) await this.work(name);
+    }
   }
 
   // Enqueues a job and returns its id (also the idempotency key its handler sees).
@@ -86,12 +92,18 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
   async onApplicationShutdown(): Promise<void> {
     if (!this.started) return;
     this.started = false;
+    this.working.clear();
     await this.boss.stop({ graceful: true, timeout: 5000 });
   }
 
   private async work(name: string): Promise<void> {
+    this.working.add(name);
     const { handler, options } = this.registered.get(name)!;
-    await this.boss.createQueue(name, { ...options, retryBackoff: true });
+    // createQueue keeps an existing queue's row, so the options would only apply the first
+    // time; updateQueue makes the code's options win on every registration.
+    const queueOptions = { ...options, retryBackoff: true };
+    await this.boss.createQueue(name, queueOptions);
+    await this.boss.updateQueue(name, queueOptions);
     // One job at a time per fetch: pg-boss retries and fails jobs one by one.
     await this.boss.work<object>(
       name,
