@@ -3521,11 +3521,48 @@ Ref: supastarter (study): auth, mail, organizations.
 - Retries: 0
 - Log:
 
+## 2.9 Smoke on a production build
+- Read: PRD §6
+- Build: the smoke run builds the web app (`vite build`) and runs the built server, not the
+  Vite dev server (`playwright.config.mts` starts `vite dev` today). `/api` must still reach
+  the API: today only `server.proxy` in `apps/web/vite.config.ts` sends it there, and the
+  built server needs the same rule (the comment there names the deploy proxy's rule). The
+  API server stays as it is. Why: the 2.4b2 runs had two cold-start smoke failures at
+  different steps (builder: "Log out" timeout; checker: note never listed, which fits a full
+  page reload), suspected to be Vite's dependency reload. If a step still fails cold, find
+  the cause; do not add retries or longer timeouts to hide it.
+- Done when: runtime: 5 cold `pnpm smoke` runs in a row pass, each after clearing the Vite
+  cache, with no Playwright retries; and the console-error guard still fails on a probe
+  (proved, probe removed).
+- Status: todo
+- Retries: 0
+- Log:
+
+## 2.10 Tests never load the root .env
+- Read: PRD §2.2, §6
+- Build: no test or smoke run loads the root `.env`; each test setup sets the env it needs
+  (from `.env.example` and its own overrides). Places that read the root file today: the
+  API `start` script (`tsx --env-file-if-exists=../../.env`), which the smoke run's API
+  server uses; the web app's `root-env.ts` (`loadEnv` from the root dir), used by the smoke
+  run's web server; and mise's `_.file = ".env"` when a run goes through `mise run`. The
+  smoke config's `EMAIL_ADAPTER: "console"` pin (`playwright.config.mts:34`) is today's
+  fix for one var; this card closes the whole class. Dev keeps loading the root `.env`.
+  Agents cannot read or edit the real `.env` (deny rule), so the proof plants the value
+  without touching it (for example a temp root holding a `.env` with
+  `EMAIL_ADAPTER=resend`).
+- Done when: a test fails if the root `.env` sets `EMAIL_ADAPTER=resend` and the code under
+  test picks it up.
+- Status: todo
+- Retries: 0
+- Log:
+
 ## 2.G Phase 2 gate
 - Read: PRD §8, docs/STANDARDS.md, scripts/verify.sh
 - Done when: the six steps of the 0.G gate are logged for this phase, even if a decision
   is "nothing"; the card closes with
   `Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green`.
+- Checklist (owner, 2026-11-25): "Every test name says only what its assertions check."
+  This has come up five times (1.5, 1.6, 2.4a twice, 2.4b).
 - Note (owner, 2026-11-24): the 2.3 reviewer reported that `Retries` stayed at 0 after two
   returns. Check how `run-tasks.sh` counts retries. Found when the note was added:
   `run-tasks.sh` reads the card's `Retries:` field (`retries()`) and wakes `/advise` at 2;
