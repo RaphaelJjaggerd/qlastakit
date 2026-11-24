@@ -3337,9 +3337,23 @@ Ref: supastarter (study): auth, mail, organizations.
   cannot slip in.
 - Done when: runtime: `pnpm smoke` logs no console errors, and it fails on a throwaway page
   that calls `console.error` (proved, probe removed).
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-11-24. Built: the smoke test now collects `console.error` messages and uncaught page
+    errors and asserts the list is empty at the end. Source of the Base UI error:
+    `stacked-side-nav.tsx` rendered a `Button` with `render={<Link />}` (non-native, but
+    `nativeButton` defaults to true). `nativeButton={false}` fixed the console but made Base UI
+    add `role="button"` to the link (broke the i18n test's link query and link semantics), so
+    the rail link is now a plain `Link` styled with `buttonVariants` (already exported). Proved:
+    `pnpm smoke` passes; with a throwaway `page.evaluate(() => console.error("probe"))` it
+    failed, probe removed. verify passes. Open decisions: none. Stubs: none.
+    Wish: the dev server logs `TypeError: Failed to fetch` from `session.ts` `loadSession`
+    (route match error in `__root__`) once at web-server start, before the test body runs. It
+    is not seen by the page listener (the guard passes), so it looks like the dev server's own
+    readiness GET rendering on the server where the relative `/api` URL cannot be fetched.
+    Not in this card's scope; worth a look in 2.G.
+    `pagination.tsx` already uses `nativeButton={false}` on `<a>` (role=button concern too).
 
 ## 2.4c Password reset and auth limits
 - Read: PRD §2.2, §2.3, §3.5, §6

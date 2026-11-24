@@ -1,6 +1,7 @@
 import { IconX } from "@tabler/icons-react";
 import {
   Button,
+  buttonVariants,
   cn,
   Sidebar,
   SidebarContent,
@@ -69,15 +70,14 @@ export function StackedSideNav({
           <NavIcon icon={node.icon} />
         </Button>
       ) : (
-        <Button
-          variant="ghost"
-          size="icon-lg"
-          className={className}
+        <Link
+          to={node.path as To}
+          onClick={() => setOpenKey(null)}
           aria-label={label}
-          render={<Link to={node.path as To} onClick={() => setOpenKey(null)} />}
+          className={buttonVariants({ variant: "ghost", size: "icon-lg", className })}
         >
           <NavIcon icon={node.icon} />
-        </Button>
+        </Link>
       );
     return (
       <Tooltip key={node.key}>

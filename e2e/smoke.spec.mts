@@ -25,6 +25,13 @@ test("signs up, signs in and creates a note", async ({ page }) => {
   const password = "correct horse battery staple";
   const title = `smoke ${stamp}`;
 
+  // Any console.error or uncaught page error fails the run, so a new one cannot slip in.
+  const consoleErrors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") consoleErrors.push(msg.text());
+  });
+  page.on("pageerror", (err) => consoleErrors.push(err.message));
+
   // No session: the protected home page sends us to sign-in.
   await page.goto("/");
   await expect(page).toHaveURL(/\/sign-in$/);
@@ -65,4 +72,6 @@ test("signs up, signs in and creates a note", async ({ page }) => {
   await page.getByPlaceholder("New note").fill(title);
   await page.getByRole("button", { name: "Add" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: title })).toBeVisible();
+
+  expect(consoleErrors).toEqual([]);
 });
