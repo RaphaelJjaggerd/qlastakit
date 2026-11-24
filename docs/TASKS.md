@@ -3199,6 +3199,39 @@ Ref: supastarter (study): auth, mail, organizations.
     Decision the PRD left open: sign-in and sign-up go through `SessionSource`, not a
     second client. Stubs: none. Wish: a verify check that a card naming PRD §3.5 has a docs
     URL in its log (the reviewer's suggestion). `verify.sh` and `pnpm smoke` pass.
+  - Review: approved 2026-11-24. The checker ran these itself: `scripts/verify.sh` passes,
+    `pnpm smoke` passes, and a throwaway Playwright probe (deleted afterwards) signed up and
+    found `document.cookie` `""`, the session cookie `httpOnly=true`, and the
+    `/src/session.ts` that Vite serves to the browser free of `createClientRpc`,
+    `createServerFn` and `getRequestHeader` (`incomingCookie` compiles to a stub that
+    throws). A server-rendered `GET /` with the cookie returned 200 and showed the user, so
+    server-side forwarding works and the session token is not in the HTML. Two docs claims
+    checked against the live pages match: the Express 5 `/api/auth/*splat` route mounted
+    before `express.json()`, no NestJS section, and the Drizzle page's import from
+    `@better-auth/drizzle-adapter`. Every minor from the first return is closed.
+    - Spec:
+      - [minor] `apps/web/src/session.test.ts:24`: the test is named "returns only the user",
+        but the fake `get-session` answers `null`, so it asserts `null`. It would not catch a
+        `get()` that returned extra fields. Have the fake answer a user and assert the exact
+        `{ user, authority }` shape.
+    - Standards:
+      - [minor] `apps/web/src/features/auth/auth-form.test.tsx:58-60`: the test is named "a
+        short password …" but types `longenough`. It proves the `PASSWORD_TOO_SHORT`
+        mapping, not a short password. Name it for the code it sends.
+      - [minor] `apps/web/src/shell/shell.test.tsx:3`: the header is still not fully
+        rewrapped; this line runs past 100 columns. oxfmt does not wrap comments, so the
+        first return's note came back half done.
+      - [minor] `services/api/src/env.ts:8,41`: `NODE_ENV` itself defaults to `development`,
+        so a deploy that sets neither `NODE_ENV` nor `BETTER_AUTH_URL` still boots on
+        `localhost:3000`. `EMAIL_ADAPTER=console` has the same gap. This card is not the
+        place to fix it; a deploy card (4.1/4.3) should require `NODE_ENV=production`.
+      - [minor] Out of scope: the smoke run logs a Base UI `console.error` ("expected a native
+        <button> because the `nativeButton` prop is true"). It does not come from this diff.
+        Give it a card.
+    - Reference: study mode. Nothing is copied from supastarter. The vet report's rule to
+      cite current docs is now met.
+    - Recurring: a test name that claims more than it asserts (1.5, 1.6, and here twice). The
+      phase gate could make it a checklist item for `/task`.
 
 ## 2.4b Email verification
 - Read: PRD §2.3, §2.4
