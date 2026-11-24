@@ -3047,6 +3047,10 @@ Ref: supastarter (study): auth, mail, organizations.
       phase gate should check that the loop's return count does not rely on this field.
     - [minor] `email.api.test.ts:1-2`: the header lists the retry and run-twice tests but
       not the same-key test.
+  - 2026-11-24 Raphael: sending subdomain verified on Resend; `RESEND_API_KEY` and
+    `EMAIL_FROM` in the local env. One real email (`verify-email`) was sent through the
+    `resend` adapter by a throwaway script (`createEmailAdapter` with `EMAIL_ADAPTER=resend`)
+    and arrived. Checked, passes.
 
 ## 2.4a Sign up and sign in
 - Read: PRD §2.2, §2.3, §2.6, §3.3, §3.5
