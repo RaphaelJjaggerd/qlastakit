@@ -3287,6 +3287,45 @@ Ref: supastarter (study): auth, mail, organizations.
     Stubs: none. Wishes: `loadEnv` in the API ignoring the root `.env` under test and smoke
     (or a verify check that no smoke run can reach a real adapter); a test that renders the
     email under the real runtime (tsx), not only Vitest.
+  - Review: approved 2026-11-24. The checker ran these itself: `scripts/verify.sh` passes and
+    `pnpm smoke` passes (sign up, "Check your email", follow the console link, sign in,
+    note). It still prints the Base UI `console.error`, which is card 2.4b2. Better Auth
+    1.7.28's `verify-email` route was read in `node_modules`: a bad or expired token
+    redirects through `appendQueryParams` onto the callback, so the web app gets
+    `/sign-in?verified=1&error=INVALID_TOKEN`, and an already-verified link goes to the
+    plain callback. The web code handles both.
+    - Spec:
+      - [minor] `apps/web/src/features/auth/auth-form.test.tsx:78`: the bad-token test opens
+        `/sign-in?error=invalid_token`, a URL the API never sends. The real one carries
+        `verified=1` and `error=INVALID_TOKEN` together. It works today only because
+        `sign-in.tsx:29` checks `error` before `verified`, and no test pins that order. If
+        the two were swapped, a bad link would say "confirmed". Use the real URL. The
+        comment at `sign-in.tsx:16` ("`?verified=1`, or `?error=…`") is wrong in the same
+        way.
+      - [minor] `services/api/src/auth/auth.api.test.ts:97`: "either one verifies", but only
+        the second link is opened. Open the first one too, or cut the claim.
+    - Standards:
+      - [minor] `services/api/src/auth/auth.ts:12`: `VERIFIED_CALLBACK` is a second copy of
+        `appConfig.emailVerifiedPath`. `createAuth` never uses it (the web client sends the
+        callback) and only the API test imports it, yet its comment reads as if the API
+        decides where the link lands. If the web path changes, the API tests stay green on
+        the old value. Move it into the test, or say it mirrors the web config.
+      - [minor] `e2e/smoke.spec.mts:6`: `verificationLink` rewrites `findConsoleEmail` and
+        the href extraction from `services/api/test/auth.ts`. `playwright.config.mts`
+        already imports from `services/api/test`, so the smoke can reuse them (possible
+        duplicated code).
+      - [minor] `apps/web/src/features/auth/auth-form.test.tsx:56`: "… and does not sign the
+        user in". The test only asserts the check-email screen, and with `sessionFor(null)`
+        nothing could sign in anyway. The API test proves there is no session. Name this
+        test for the screen.
+      - [minor] `services/api/tsconfig.json:9`: including `../../packages/ts/email/src` fixes
+        JSX under tsx and is logged. The 4.1 API image must build with the same JSX
+        handling, so check the rendered email in the container there.
+    - Reference: study mode. Nothing is copied from supastarter. The vet report's defect
+      (inline sends that swallow errors) is avoided: the callback queues a pg-boss job and
+      logs a failure to queue. Current docs are cited in the log.
+    - Recurring: a test name that claims more than it asserts (1.5, 1.6, 2.4a twice, and here
+      once more). The 2.G gate should make this a `/task` checklist item or a check.
 
 ## 2.4b2 Smoke console errors
 - Read: PRD §6
