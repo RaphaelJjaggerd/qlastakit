@@ -2888,14 +2888,19 @@ Ref: supastarter (study): auth, mail, organizations.
 - Read: PRD §2.4, §3.3
 - Build: `sendEmail`, React Email, `console` and `resend` adapters, console output to a
   gitignored folder, boot refused in production with `console`. Every send is a 2.2 job
-  from the start, with the job id as the idempotency key.
+  from the start, with the job id as the idempotency key. The key is the caller's (PRD
+  §2.4: "the caller always passes one"); the send job's id is made from it, and that id
+  is what the adapter gets.
 - Done when: unit tests for the console output; a boot test for the production refusal;
-  tests prove a failed send is retried and a job running twice sends once.
+  tests prove a failed send is retried, a job running twice sends once, and `sendEmail`
+  called twice with the same key sends once. No send-job test uses a fixed key.
+  `scripts/verify.sh` passes twice in a row against the same database, with no reset
+  between, and the log names both runs.
 - Sign-off (owner, after close): the sending subdomain is verified on Resend, a Resend
   API key and a from address are in the local env, and one real email was sent through
   `resend`.
 - Status: todo
-- Retries: 2
+- Retries: 0
 - Log:
   - 2026-11-24: built email. Core holds only types (`packages/ts/core/src/email`:
     `EmailTemplates` name-to-data map, `EmailRequest`, `SendEmail`). New
@@ -3004,6 +3009,20 @@ Ref: supastarter (study): auth, mail, organizations.
     - Recurring: a log that says verify passes when it passed only once is the "log claims
       only what is true" standard again (0.4b, 0.5, 1.7, 2.2, 2.3 return 1). A phase-gate
       candidate check: `verify.sh` runs the API tests twice against the same database.
+  - Advised: 2026-11-24: hint, with the card sharpened. The approach is right and the PRD
+    is sound; the two returns were two different faults, and the card let both through:
+    "the job id as the idempotency key" did not say whose key (return 1), and no criterion
+    asked for a second run on the same database (return 2). The card now says the key is
+    the caller's and asks for two `verify.sh` runs in a row. Both returns stand; I do not
+    disagree with either.
+  - Hint: keep retry 2's design as it is (caller key on `EmailRequest`, job id from the
+    key) and change only the tests: every send-job test builds its own key per run, the
+    same way each already uses its own address, because a key now dedupes for as long as
+    pg-boss keeps the job and so a fixed key works once per database. Do not clear
+    pg-boss's tables in `test/setup.ts` in this card: it reaches into the library's own
+    schema to hide exactly the dedupe this card exists to prove; if a later job test needs
+    it, that is its own card. Close the three minors from return 2 in the same pass, then
+    run `verify.sh` twice without resetting the database and log both results.
 
 ## 2.4a Sign up and sign in
 - Read: PRD §2.2, §2.3, §2.6, §3.3, §3.5
