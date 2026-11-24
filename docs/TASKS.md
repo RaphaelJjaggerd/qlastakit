@@ -2676,7 +2676,7 @@ Ref: supastarter (study): auth, mail, organizations.
 - Read: PRD §3.5
 - Done when: `/vet supastarter` has written a report for the auth, mail, organizations
   and settings paths `docs/REFERENCES.md` lists, and no verdict needs an owner decision.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
   - 2026-11-20: blocked, waiting for: the Phase 1 gate (1.G) signed in `docs/TASKS.md` on
@@ -2691,6 +2691,12 @@ Ref: supastarter (study): auth, mail, organizations.
     set this card back to `todo`.
   - 2026-11-24 Raphael: `phase-1` merged to `main` (PR #2, 14303fa), local `main`
     pulled, `phase-2` created from it; set back to `todo`.
+  - 2026-11-24: ran `/vet supastarter` (study mode): report in
+    `docs/references/supastarter.md`, `Vetted:` line set in `docs/REFERENCES.md`. A scout
+    mapped the auth, mail, organizations, onboarding and settings paths; no tests run
+    (read-only reference). No verdict needs an owner decision. Decisions the PRD left
+    open: none. Stubs: none. Wish: none. Not verified: invite expiry default (better-auth
+    default, not set in the reference).
 
 ## 2.1a Verify guards
 - Read: docs/STANDARDS.md, `scripts/check-tokens.mjs`, `apps/web/AGENTS.md`
