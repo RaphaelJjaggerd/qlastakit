@@ -2676,7 +2676,7 @@ Ref: supastarter (study): auth, mail, organizations.
 - Read: PRD §3.5
 - Done when: `/vet supastarter` has written a report for the auth, mail, organizations
   and settings paths `docs/REFERENCES.md` lists, and no verdict needs an owner decision.
-- Status: blocked
+- Status: todo
 - Retries: 0
 - Log:
   - 2026-11-20: blocked, waiting for: the Phase 1 gate (1.G) signed in `docs/TASKS.md` on
@@ -2689,6 +2689,8 @@ Ref: supastarter (study): auth, mail, organizations.
     its 1.G card is not signed, `phase-1` is not merged, and no `phase-2` branch exists.
     The sign-off line is on `phase-1` only. Owner: merge `phase-1` to `main`, push, then
     set this card back to `todo`.
+  - 2026-11-24 Raphael: `phase-1` merged to `main` (PR #2, 14303fa), local `main`
+    pulled, `phase-2` created from it; set back to `todo`.
 
 ## 2.1a Verify guards
 - Read: docs/STANDARDS.md, `scripts/check-tokens.mjs`, `apps/web/AGENTS.md`
