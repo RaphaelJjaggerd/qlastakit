@@ -3247,6 +3247,20 @@ Ref: supastarter (study): auth, mail, organizations.
 - Retries: 0
 - Log:
 
+## 2.4b2 Smoke console errors
+- Read: PRD §6
+- Build: find and fix the source of the Base UI `console.error` the smoke run prints
+  ("expected a native <button> because the `nativeButton` prop is true"; raised in the
+  2.4a review). Base UI says this when a component that renders a button gets a
+  non-button element through `render`; `pagination.tsx:44` shows the `nativeButton={false}`
+  form. Then make the smoke test fail on any `console.error` from the page, so the next one
+  cannot slip in.
+- Done when: runtime: `pnpm smoke` logs no console errors, and it fails on a throwaway page
+  that calls `console.error` (proved, probe removed).
+- Status: todo
+- Retries: 0
+- Log:
+
 ## 2.4c Password reset and auth limits
 - Read: PRD §2.2, §2.3, §3.5, §6
 - Ref: supastarter
@@ -3345,6 +3359,14 @@ Ref: supastarter (study): auth, mail, organizations.
 - Done when: the six steps of the 0.G gate are logged for this phase, even if a decision
   is "nothing"; the card closes with
   `Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green`.
+- Note (owner, 2026-11-24): the 2.3 reviewer reported that `Retries` stayed at 0 after two
+  returns. Check how `run-tasks.sh` counts retries. Found when the note was added:
+  `run-tasks.sh` reads the card's `Retries:` field (`retries()`) and wakes `/advise` at 2;
+  the two 2.3 returns did raise it to 1 and 2 (8f92342, f0790a7), `/advise` woke, and
+  `/advise` step 4 sets it back to 0 (1caf514). So the counter worked, and the field no
+  longer shows a card's total returns after an advise. The gate decides whether that
+  matters (step 3 counts `Review: returned` lines, not the field) and whether `/review` or
+  `/advise` should keep a total.
 - Status: todo
 - Retries: 0
 - Log:
@@ -3498,6 +3520,20 @@ Ref: supastarter (study): payments, storage, AI.
   (`apps/web/src/router.tsx` throws when `API_INTERNAL_URL` is unset outside dev): start
   the web container without it and see the failure, then with it and see the page load.
 - Done when: runtime: the smoke test passes against the containers through the proxy.
+- Status: todo
+- Retries: 0
+- Log:
+
+## 4.1a Production env is explicit
+- Read: PRD §2.3, §2.6
+- Build: the API's production start (the container start command from 4.1) refuses to
+  boot unless `NODE_ENV`, `BETTER_AUTH_URL` and `EMAIL_ADAPTER` are set explicitly, and the
+  error names each missing one. Today `NODE_ENV` defaults to `development`, so a deploy
+  that sets none of them boots on `localhost:3000` with the `console` email adapter (2.4a
+  review, `services/api/src/env.ts`). Dev and tests keep their defaults; the 4.1 Compose
+  run sets all three.
+- Done when: boot tests: the production start refuses with each of the three unset and
+  names it, and boots with all three set.
 - Status: todo
 - Retries: 0
 - Log:
