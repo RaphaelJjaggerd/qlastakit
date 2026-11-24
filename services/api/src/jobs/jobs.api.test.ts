@@ -2,6 +2,7 @@
 // and a job that runs twice has its effect once because the effect dedupes on the job id.
 import { afterEach, describe, expect, it } from "vitest";
 import { testUrl } from "../../test/urls";
+import { waitFor } from "../../test/wait";
 import { JobsService } from "./jobs.service";
 
 const started: JobsService[] = [];
@@ -13,14 +14,6 @@ function startJobs() {
 afterEach(async () => {
   await Promise.all(started.splice(0).map((j) => j.onApplicationShutdown()));
 });
-
-async function waitFor(check: () => boolean, ms = 15_000) {
-  const end = Date.now() + ms;
-  while (!check()) {
-    if (Date.now() > end) throw new Error("timed out waiting for the job");
-    await new Promise((r) => setTimeout(r, 100));
-  }
-}
 
 // Stands in for Resend: performs an effect once per idempotency key.
 function fakeProvider() {

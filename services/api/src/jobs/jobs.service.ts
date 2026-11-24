@@ -85,8 +85,10 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
   // Enqueues a job and returns its id (also the idempotency key its handler sees).
   async send(name: string, data: object, options: SendOptions = {}): Promise<string> {
     const id = await this.boss.send(name, data, options);
-    if (!id) throw new Error(`Job "${name}" was not queued`);
-    return id;
+    if (id) return id;
+    // A caller-chosen id that already exists queues nothing: the earlier job stands.
+    if (options.id) return options.id;
+    throw new Error(`Job "${name}" was not queued`);
   }
 
   async onApplicationShutdown(): Promise<void> {

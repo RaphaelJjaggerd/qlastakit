@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startApp } from "../../../test/harness";
 import { testUrl } from "../../../test/urls";
+import { waitFor } from "../../../test/wait";
 import { loadEnv } from "../../env";
 import { JobsService } from "../../jobs/jobs.service";
 import {
@@ -14,7 +15,7 @@ import {
   type EmailAdapter,
   findConsoleEmail,
 } from "./adapter";
-import { EmailService } from "./email.service";
+import { EmailService, jobIdForKey } from "./email.service";
 
 const url = "https://app.example/verify?token=abc";
 const tempDir = () => mkdtemp(join(tmpdir(), "emails-"));
@@ -24,14 +25,6 @@ afterEach(async () => {
   vi.unstubAllEnvs();
   await Promise.all(started.splice(0).map((j) => j.onApplicationShutdown()));
 });
-
-async function waitFor(check: () => boolean | Promise<boolean>, ms = 15_000) {
-  const end = Date.now() + ms;
-  while (!(await check())) {
-    if (Date.now() > end) throw new Error("timed out waiting");
-    await new Promise((r) => setTimeout(r, 100));
-  }
-}
 
 // An email service on its own JobsService (real Postgres) with a one second retry delay.
 async function startEmail(adapter: EmailAdapter) {
@@ -112,7 +105,12 @@ describe("send job", { timeout: 30_000 }, () => {
       },
     };
     const email = await startEmail(flaky);
-    await email.sendEmail({ to: "retry@example.com", template: "verify-email", data: { url } });
+    await email.sendEmail({
+      to: "retry@example.com",
+      template: "verify-email",
+      data: { url },
+      idempotencyKey: "retry-1",
+    });
     await waitFor(async () => (await findConsoleEmail(dir, "retry@example.com")) !== undefined);
     expect(attempts).toBe(3);
     expect(await findConsoleEmail(dir, "retry@example.com")).toContain(url);
@@ -131,10 +129,42 @@ describe("send job", { timeout: 30_000 }, () => {
       },
     };
     const email = await startEmail(failsAfterSending);
-    await email.sendEmail({ to: "twice@example.com", template: "verify-email", data: { url } });
+    await email.sendEmail({
+      to: "twice@example.com",
+      template: "verify-email",
+      data: { url },
+      idempotencyKey: "twice-1",
+    });
     await waitFor(() => keys.length === 2);
     expect(keys[1]).toBe(keys[0]);
     expect(await readdir(dir)).toEqual([`${keys[0]}.html`]);
+  });
+
+  it("queues one send when the caller calls sendEmail twice with the same key", async () => {
+    const dir = await tempDir();
+    const real = createConsoleAdapter({ dir, log: () => {} });
+    let calls = 0;
+    const counting: EmailAdapter = {
+      async send(e) {
+        calls += 1;
+        await real.send(e);
+      },
+    };
+    const email = await startEmail(counting);
+    const request = {
+      to: "same-key@example.com",
+      template: "verify-email",
+      data: { url },
+      idempotencyKey: "../escape/attempt",
+    } as const;
+    await email.sendEmail(request);
+    await email.sendEmail(request);
+    await waitFor(() => calls >= 1);
+    // Long enough for a second job to have run if one had been queued.
+    await new Promise((r) => setTimeout(r, 2000));
+    expect(calls).toBe(1);
+    // The file is named by the job id (a UUID), never by the caller's key.
+    expect(await readdir(dir)).toEqual([`${jobIdForKey("../escape/attempt")}.html`]);
   });
 });
 

@@ -2894,7 +2894,7 @@ Ref: supastarter (study): auth, mail, organizations.
 - Sign-off (owner, after close): the sending subdomain is verified on Resend, a Resend
   API key and a from address are in the local env, and one real email was sent through
   `resend`.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-11-24: built email. Core holds only types (`packages/ts/core/src/email`:
@@ -2956,6 +2956,22 @@ Ref: supastarter (study): auth, mail, organizations.
         touch it.
     - Recurring: a log that calls a locked decision "left open" is the "log claims only
       what is true" standard again (0.4b, 0.5, 1.7, 2.2).
+  - 2026-11-24 (retry 2): fixed the [must] and the three minors. Core's `EmailRequest` (so
+    `SendEmail`) now carries a required `idempotencyKey`, as PRD §2.4 locks; my earlier log
+    wrongly called this left open. `sendEmail` queues the send job with id =
+    `jobIdForKey(key)` (UUID v5 of the key under a fixed namespace), so the same key queues
+    one send. `JobsService.send` now returns the given `options.id` when pg-boss queues
+    nothing because that id exists (before, it threw "not queued"). New test: `sendEmail`
+    twice with the same key gives one adapter call and one file. Console file name: the job
+    id is always a UUID, so a key like `../escape/attempt` never reaches a path (the test
+    uses that key and checks the file name). The Resend comment now says a permanent
+    refusal is retried three times, accepted for v1. `waitFor` moved to
+    `services/api/test/wait.ts`, used by the email and jobs tests. Decisions the PRD left
+    open: UUID v5 by hand with `node:crypto` (no dependency); a duplicate key whose first
+    job has already been archived by pg-boss would queue again (pg-boss keeps jobs for days,
+    not proven past that); `renderEmail` keeps taking the full request and ignores the key.
+    Not run: the new test against the old code. Stubs: none. Wish: none. `verify.sh` passes.
+    Awaiting sign-off (unchanged): owner sends one real email through `resend`.
 
 ## 2.4a Sign up and sign in
 - Read: PRD §2.2, §2.3, §2.6, §3.3, §3.5

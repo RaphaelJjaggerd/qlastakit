@@ -11,8 +11,11 @@ export type EmailTemplates = {
 export type EmailTemplateName = keyof EmailTemplates;
 
 export type EmailRequest<T extends EmailTemplateName = EmailTemplateName> = {
-  [K in T]: { to: string; template: K; data: EmailTemplates[K] };
+  [K in T]: { to: string; template: K; data: EmailTemplates[K]; idempotencyKey: string };
 }[T];
 
+// The caller always passes an idempotency key (PRD 2.4): the id of the job it runs in, or
+// any stable string for the thing being sent. The same key queues one send, however often
+// it is called, so a caller that runs twice does not email twice.
 // Queues one email. Resolves once the send job is queued, not when the email is out.
 export type SendEmail = (request: EmailRequest) => Promise<void>;

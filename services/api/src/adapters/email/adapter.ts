@@ -61,7 +61,9 @@ export function createResendAdapter(options: {
         },
         body: JSON.stringify({ from: options.from, to, subject, html, text }),
       });
-      // Any non-2xx throws, so the job is retried with the same key.
+      // Any non-2xx throws, so the job is retried with the same key. That includes a
+      // permanent refusal (422 bad from, 403 unverified domain): it is retried three times
+      // before the job fails, which is accepted for v1.
       if (!res.ok) throw new Error(`Resend refused the email (${res.status}): ${await res.text()}`);
     },
   };
