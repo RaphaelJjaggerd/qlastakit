@@ -35,7 +35,7 @@ export function NavUser({ user }: { user: Session["user"] }) {
 
   async function logOut() {
     await router.options.context.sessionSource.signOut();
-    await router.invalidate();
+    // One navigation only; an `invalidate()` first would redirect and then be aborted by this.
     await router.navigate({ to: appConfig.signInPath });
   }
 

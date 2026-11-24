@@ -31,6 +31,17 @@ test("signs up, signs in and creates a note", async ({ page }) => {
     if (msg.type() === "error") consoleErrors.push(msg.text());
   });
   page.on("pageerror", (err) => consoleErrors.push(err.message));
+  // `page.on("console")` misses errors logged by a document that is being navigated away
+  // (an aborted fetch). Record them in sessionStorage, which outlives the navigation.
+  await page.addInitScript(() => {
+    const original = console.error;
+    console.error = (...args: unknown[]) => {
+      const seen = JSON.parse(sessionStorage.getItem("smoke:errors") ?? "[]") as string[];
+      seen.push(args.map(String).join(" "));
+      sessionStorage.setItem("smoke:errors", JSON.stringify(seen));
+      original.apply(console, args);
+    };
+  });
 
   // No session: the protected home page sends us to sign-in.
   await page.goto("/");
@@ -73,5 +84,8 @@ test("signs up, signs in and creates a note", async ({ page }) => {
   await page.getByRole("button", { name: "Add" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: title })).toBeVisible();
 
-  expect(consoleErrors).toEqual([]);
+  const stored = await page.evaluate(
+    () => JSON.parse(sessionStorage.getItem("smoke:errors") ?? "[]") as string[],
+  );
+  expect([...consoleErrors, ...stored]).toEqual([]);
 });

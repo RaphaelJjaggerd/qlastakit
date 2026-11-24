@@ -3337,7 +3337,7 @@ Ref: supastarter (study): auth, mail, organizations.
   cannot slip in.
 - Done when: runtime: `pnpm smoke` logs no console errors, and it fails on a throwaway page
   that calls `console.error` (proved, probe removed).
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-11-24. Built: the smoke test now collects `console.error` messages and uncaught page
@@ -3389,6 +3389,20 @@ Ref: supastarter (study): auth, mail, organizations.
       was passed over because the run went green. Same family as 1.3 (a runtime "renders"
       approved from a partial run). For 2.G: the smoke gate should treat forwarded browser
       console errors in the dev-server output as failures, not just the page listener.
+  - 2026-11-24 (retry 1). Fixed both [must]. Source: `auth-form.tsx` (sign-in) and
+    `nav-user.tsx` (log out) called `router.invalidate()` then `router.navigate()`. The
+    invalidate reloads the current route, whose guard (sign-in guest redirect / `protect`)
+    redirects at once, and the explicit navigate then aborts that session fetch. Dropped the
+    `invalidate()` in both (navigation re-runs the root `beforeLoad`, there is no session
+    cache); one navigation each. Guard: an init script wraps `console.error` and records into
+    `sessionStorage` (survives navigation, and runs in the document being replaced), read at
+    the end with the page listeners. Proved: three `pnpm smoke` runs print no
+    `console.error` / `Failed to fetch` / route-match lines and pass; a probe logging
+    `console.error` in `pagehide` during a navigation failed the run (stored `"PROBE"`),
+    probe removed. verify passes. Earlier Wish line about the readiness GET was wrong: the
+    errors were client-side, from this double navigation. Open decisions: none. Stubs: none.
+    Note: the first smoke run after edits once timed out clicking the "Log out" menuitem
+    (cold dev server); the next four passed. Wish: none.
 
 ## 2.4c Password reset and auth limits
 - Read: PRD §2.2, §2.3, §3.5, §6

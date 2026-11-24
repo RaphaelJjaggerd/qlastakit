@@ -51,7 +51,8 @@ export function AuthForm({ mode, notice }: { mode: "sign-in" | "sign-up"; notice
       setSent(true);
       return;
     }
-    await router.invalidate();
+    // One navigation only: a prior `invalidate()` reloads /sign-in, whose guest guard redirects
+    // to the entry path, and the second navigation then aborts that session fetch mid-flight.
     await router.navigate({ to: appConfig.authenticatedEntryPath });
   }
 
