@@ -3403,6 +3403,30 @@ Ref: supastarter (study): auth, mail, organizations.
     errors were client-side, from this double navigation. Open decisions: none. Stubs: none.
     Note: the first smoke run after edits once timed out clicking the "Log out" menuitem
     (cold dev server); the next four passed. Wish: none.
+  - Review: approved 2026-11-24
+    - Spec: both returned [must] fixed. verify passes. Three checker `pnpm smoke` runs printed no
+      `console.error`, `Failed to fetch` or route-match line (forwarded or otherwise). A checker
+      probe (a copy of the smoke guard, plus a `pagehide` listener logging `console.error` once,
+      run through sign-up and the verification-link navigation) failed with
+      `STORED ["REVIEW-PROBE"]` while `page.on("console")` caught nothing: the sessionStorage
+      record is what makes the guard red for navigation-time errors. The verification link is on
+      the web origin (`localhost:3100`), so the record covers the whole run. Probe removed.
+      Removing `router.invalidate()` loses no refresh: there are no route loaders, notes come
+      from React Query (which `invalidate()` never touched), and `sessionSource.get()` fetches
+      on every root `beforeLoad`.
+    - [minor] Flaky smoke, not this card's assertion: the first checker run failed at
+      `e2e/smoke.spec.mts:85` (note never listed; snapshot shows the input cleared, the list
+      empty, no error text and Add not disabled, which fits a full page reload mid-step). It
+      printed no console error and the next two runs passed. With the builder's cold-run timeout
+      at "Log out", that is two cold-start failures at different steps. Playwright's webServer
+      ignores stdout by default, so a Vite "new dependencies optimized, reloading" line would
+      not show. For 2.G: find the cause (pipe the web server's stdout, or warm/pin
+      `optimizeDeps`) before CI runs smoke on every PR (PRD §6).
+    - [minor] `e2e/smoke.spec.mts:29-44`: a steady-state error is recorded by both the listener
+      and the init script, so it shows twice in the failure diff. Harmless.
+    - Standards: no findings. The comments in `auth-form.tsx:54` and `nav-user.tsx:38` say why
+      there is no `invalidate()`, which guards against it coming back. The retry log corrects
+      the earlier wrong Wish line, as the first project standard asks.
 
 ## 2.4c Password reset and auth limits
 - Read: PRD §2.2, §2.3, §3.5, §6
