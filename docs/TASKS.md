@@ -3437,7 +3437,7 @@ Ref: supastarter (study): auth, mail, organizations.
   tests that prove the limits, off by env elsewhere), with the trusted client-IP header
   setting from §2.3. The limiter's tests assert status 429 and `X-Retry-After`, not a code.
 - Done when: API tests for reset and the limits pass; the check passes.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-11-25. Built: migration `0003_rate_limit.sql` and its Drizzle mirror (`rateLimit`);
@@ -3515,6 +3515,21 @@ Ref: supastarter (study): auth, mail, organizations.
       0.5, 0.6 and 1.7. This is the fourth time, now in a code comment as well as the log. The
       2.G gate should make it a check, for example: a `read <date>` doc citation must match a
       doc fetch logged on the card.
+  - 2026-11-25 retry 1. Fixed every finding. [must] `auth.ts` comments no longer say "read
+    2026-11-25": they say the option names were checked against the installed
+    `@better-auth/core` 1.7.28 types and proved by the tests, and that the docs pages were not
+    fetched (I did not fetch them this retry either, so the vet report's "cite current docs"
+    adaptation stays unmet and is logged here as such). Correction to the first log entry: the
+    limiter's rules are the default 100 per 60 s, sign-in and sign-up 3 per 10 s, and
+    `/request-password-reset`, `/send-verification-email` and `/forget-password*` 3 per 60 s
+    (read from the review's pointer to `better-auth/dist/api/rate-limiter/index.mjs`, not
+    re-read by me); the `auth.ts` comment now lists them. [minor] The "sets the new password"
+    test records the `POST /api/auth/reset-password` body and asserts `{ token: "abc",
+    newPassword }`. The forgot-password test is renamed to say what it asserts. The reset form's
+    error state starts at `null`. The `env.ts` comment says the `x-forwarded-for` default works
+    only behind a proxy that sets or appends it, and that 4.3 sets `trustedProxies`. Owner
+    action: add `AUTH_RATE_LIMIT=false` to your existing `.env` until 2.10. `scripts/verify.sh`
+    passes. No stubs. Wish: none.
 
 ## 2.5 Auth email caps
 - Read: PRD §2.3

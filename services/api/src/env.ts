@@ -30,7 +30,8 @@ const schema = z.object({
   // (every request there comes from one IP); the tests that prove the limits turn it on.
   AUTH_RATE_LIMIT: z.stringbool().default(true),
   // The request header that carries the real client IP behind the proxies (PRD 2.3). Without
-  // it every request arrives from the proxy's address. Use a header only the proxy sets.
+  // it every request arrives from the proxy's address. The default works only behind a proxy
+  // that sets or appends x-forwarded-for; task 4.3 sets Better Auth's trustedProxies.
   TRUSTED_IP_HEADER: z.string().min(1).default("x-forwarded-for"),
   // Email (PRD 2.4): `console` prints a line and saves the HTML; `resend` sends for real.
   EMAIL_ADAPTER: z.enum(["console", "resend"]).default("console"),

@@ -80,7 +80,7 @@ export function ForgotPasswordForm() {
 export function ResetPasswordForm({ token, failed }: { token?: string; failed: boolean }) {
   const router = useRouter();
   const { t } = useTranslation();
-  const [error, setError] = useState<MessageKey | null>(failed ? "auth.reset.linkInvalid" : null);
+  const [error, setError] = useState<MessageKey | null>(null);
   const [pending, setPending] = useState(false);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {

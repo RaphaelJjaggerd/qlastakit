@@ -28,7 +28,8 @@ export function createAuth(
       // Queued like every send, not awaited (timing, and a throw here would not fail the
       // request). Better Auth answers the same whether or not the address has an account.
       // The token is new for every request, so each is its own key.
-      // (https://www.better-auth.com/docs/authentication/email-password, read 2026-11-25)
+      // Option names checked against the installed @better-auth/core 1.7.28 types and proved
+      // by the tests; the docs page was not fetched.
       sendResetPassword: async ({ user, url, token }) => {
         void deps
           .sendEmail({
@@ -40,10 +41,12 @@ export function createAuth(
           .catch((e: unknown) => deps.log(`could not queue reset email: ${String(e)}`));
       },
     },
-    // The limiter covers every auth route (its default rule plus the stricter built-in ones
-    // for sign-in and sign-up) and keeps its counts in the rate_limit table (migration 0003).
-    // Enabled explicitly: its own default is on only in production.
-    // (https://www.better-auth.com/docs/concepts/rate-limit, read 2026-11-25)
+    // The limiter covers every auth route (default 100 per 60 s, plus the stricter built-in
+    // rules: sign-in and sign-up 3 per 10 s; request-password-reset, send-verification-email
+    // and forget-password 3 per 60 s) and keeps its counts in the rate_limit table (migration
+    // 0003). Enabled explicitly: its own default is on only in production. Option names checked
+    // against the installed @better-auth/core 1.7.28 types and proved by the tests; the docs
+    // page was not fetched.
     rateLimit: { enabled: env.AUTH_RATE_LIMIT, storage: "database" },
     emailVerification: {
       sendOnSignUp: true,

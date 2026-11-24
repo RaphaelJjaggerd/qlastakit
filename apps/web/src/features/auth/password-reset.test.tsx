@@ -30,7 +30,7 @@ async function open(path: string, other: typeof globalThis.fetch) {
   return router;
 }
 
-test("asking for a reset link says the same thing for any address", async () => {
+test("asking for a reset link sends the request and shows the neutral notice", async () => {
   const seen: string[] = [];
   const answer: typeof globalThis.fetch = async (input, init) => {
     const req = new Request(input, init);
@@ -45,9 +45,21 @@ test("asking for a reset link says the same thing for any address", async () => 
 });
 
 test("a reset link with a token sets the new password and goes to sign-in with a notice", async () => {
-  const router = await open("/reset-password?token=abc", json(200, { status: true }));
+  const bodies: unknown[] = [];
+  const answer: typeof globalThis.fetch = async (input, init) => {
+    const req = new Request(input, init);
+    if (req.method === "POST" && new URL(req.url).pathname === "/api/auth/reset-password") {
+      bodies.push(await req.json());
+    }
+    return json(200, { status: true })(input, init);
+  };
+  const router = await open("/reset-password?token=abc", answer);
   await userEvent.type(await screen.findByLabelText("New password"), "a long new passphrase");
   await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+  expect(
+    await screen.findByText("Your password is changed. Sign in with the new one."),
+  ).toBeTruthy();
+  expect(bodies).toEqual([{ token: "abc", newPassword: "a long new passphrase" }]);
   expect(
     await screen.findByText("Your password is changed. Sign in with the new one."),
   ).toBeTruthy();
