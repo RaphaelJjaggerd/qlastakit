@@ -3558,8 +3558,8 @@ Ref: supastarter (study): auth, mail, organizations.
   before the route runs; the per-address cap is checked where the send is requested and
   suppresses silently; both counters in Postgres.
 - Done when: API tests prove both caps, the silent address cap and the 429.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-11-25. Built: migration `0004_auth_email_send.sql` + Drizzle mirror (`authEmailSend`),
     one row per queued auth email (kind, address, ip, time), counted over the last hour.
@@ -3594,6 +3594,51 @@ Ref: supastarter (study): auth, mail, organizations.
     failure (attempts 5, not 3) appeared in the first verify run and did not recur in the
     next; I did not investigate it (possibly the shared queue across test files).
   - Wish: a way for tests to start the app with caps off without editing `.env`.
+  - Review: returned 2026-11-25. `scripts/verify.sh` passes (typecheck, lint, every check,
+    tests, contract). The card has no runtime criterion. The checker ran a throwaway probe
+    (deleted afterwards): the app started as the cap tests start it, with
+    `AUTH_EMAIL_ADDRESS_MAX: 3`; one sign-up, then 20 `POST /send-verification-email` for that
+    address sent at the same time. Result: 21 `auth_email_send` rows, so 21 queued emails
+    against a cap of 3.
+    - Spec:
+      - [must] `services/api/src/auth/email-caps.ts:53-73` (`reserveSend`): the count and the
+        insert are separate statements with no transaction or lock. Parallel requests all see
+        the count under the cap and all insert. The per-address cap is the only guard against
+        spamming one victim from many IPs (PRD 2.3: "at most 3 verification ... per hour"), and
+        a single `Promise.all` gets past it. The per-IP cap has the same gap: the before-hook
+        (`auth.ts:96`) counts rows that `queue` writes after the response, and `reserveSend`'s
+        own IP check (`:71`) has the same race. Make check-and-record one atomic step, for
+        example a transaction that takes `pg_advisory_xact_lock` on the address and on the IP
+        before counting. Add an API test that sends N parallel requests and asserts no more
+        than the cap were queued.
+      - [must] `auth-email-caps.api.test.ts:49` "skips the send over the cap" and `:113` "holds
+        an unverified sign-in ... by skipping the send" never look at an email. They assert
+        only that no counter row was written (the comment at `:62` says so). Code that skipped
+        the row but still sent would pass both. The card's criterion is that the tests prove
+        the cap, and the cap is on emails. `findConsoleEmail` / the `EMAIL_CONSOLE_DIR` files
+        that `test/auth.ts` already reads can count the emails to the address. Assert that no
+        new email arrived.
+      - [minor] PRD 2.3 says "the suppressed send is logged". No test checks the `warn` call.
+        `createAuth` takes `warn` as a dependency, so a test can pass a recorder.
+      - [minor] Sign-in is left out of the hook paths, so for an unverified sign-in the IP cap
+        is silent, not a 429. The decision is logged and the reason is sound: a hook on
+        sign-in would 429 verified sign-ins too. But PRD 2.3 says "IP cap hit: 429". Raise it
+        at the 2.G gate so the PRD wording matches.
+    - Standards:
+      - [must] The log says "a cap is eventually consistent by a few ms". The probe shows
+        concurrent requests get past the cap completely (21 of 3), not by a few ms. This breaks
+        the first project standard: the log claims more than the code does. Once the race is
+        fixed, rewrite the line to say what the fix guarantees.
+      - [minor] `auth.ts:66`: one comment line runs well past the line width the rest of the
+        file uses. Rewrap it.
+      - [minor] The log reports an `email.api.test.ts` "retries a failed send" failure
+        (attempts 5, not 3) that was not investigated. 2.3 was returned once for failures in
+        that same file. Open a card or log a wish so it is not lost.
+    - Recurrence: a test that proves the bookkeeping, not the effect its name claims, was also
+      returned in 1.6 (a "Try again" that did not retry) and 2.4c (a reset test that never
+      checked the request). That is three times. The 2.G gate should consider a standard or
+      check for it. A log claim the code does not back is now the fifth case (0.5, 0.6, 1.7,
+      2.4c, 2.5).
 
 ## 2.6a Personal org
 - Read: PRD §2.2, §2.3, §3.2, §3.3
