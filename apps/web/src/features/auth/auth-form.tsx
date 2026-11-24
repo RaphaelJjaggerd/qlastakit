@@ -14,7 +14,13 @@ const ERROR_KEYS: Record<string, MessageKey> = {
 };
 
 // What the sign-in screen says about the verification link the user just followed.
-export type AuthNotice = "verified" | "linkInvalid";
+export type AuthNotice = "verified" | "linkInvalid" | "passwordReset";
+
+const NOTICE_KEYS: Record<AuthNotice, MessageKey> = {
+  verified: "auth.notice.verified",
+  linkInvalid: "auth.notice.linkInvalid",
+  passwordReset: "auth.notice.passwordReset",
+};
 
 const field = (form: FormData, name: string) => {
   const value = form.get(name);
@@ -73,7 +79,7 @@ export function AuthForm({ mode, notice }: { mode: "sign-in" | "sign-up"; notice
       <h1 className="title-display">{t(signUp ? "auth.signUp.title" : "auth.signIn.title")}</h1>
       {notice && (
         <p role="status" className="text-sm">
-          {t(notice === "verified" ? "auth.notice.verified" : "auth.notice.linkInvalid")}
+          {t(NOTICE_KEYS[notice])}
         </p>
       )}
       {signUp && (
@@ -97,6 +103,13 @@ export function AuthForm({ mode, notice }: { mode: "sign-in" | "sign-up"; notice
           required
         />
       </div>
+      {!signUp && (
+        <p className="text-sm">
+          <Link to="/forgot-password" className="underline">
+            {t("auth.forgot.link")}
+          </Link>
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {t(error)}

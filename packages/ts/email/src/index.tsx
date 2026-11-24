@@ -33,7 +33,29 @@ function VerifyEmail({ url }: EmailTemplates["verify-email"]) {
   );
 }
 
+function ResetPassword({ url }: EmailTemplates["reset-password"]) {
+  return (
+    <Html>
+      <Preview>Reset your password</Preview>
+      <Body>
+        <Container>
+          <Text>
+            Someone asked to reset the password for this address. If it was you, use the button.
+          </Text>
+          <Button href={url}>Reset password</Button>
+          <Text>If it was not you, ignore this email. Your password stays as it is.</Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
 const templates: { [T in EmailTemplateName]: Template<T> } = {
+  "reset-password": (data) => ({
+    subject: "Reset your password",
+    element: <ResetPassword {...data} />,
+    links: [data.url],
+  }),
   "verify-email": (data) => ({
     subject: "Confirm your email address",
     element: <VerifyEmail {...data} />,

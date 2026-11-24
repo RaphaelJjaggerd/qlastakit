@@ -25,6 +25,13 @@ const schema = z.object({
   // is for local dev and tests only. Only development may leave the URL out (checked below).
   BETTER_AUTH_URL: z.url().optional(),
   BETTER_AUTH_SECRET: z.string().min(32),
+  // Better Auth's rate limiter on every auth route, stored in Postgres (PRD 2.3). On unless
+  // switched off: .env.example turns it off for local dev, the test run and the smoke run
+  // (every request there comes from one IP); the tests that prove the limits turn it on.
+  AUTH_RATE_LIMIT: z.stringbool().default(true),
+  // The request header that carries the real client IP behind the proxies (PRD 2.3). Without
+  // it every request arrives from the proxy's address. Use a header only the proxy sets.
+  TRUSTED_IP_HEADER: z.string().min(1).default("x-forwarded-for"),
   // Email (PRD 2.4): `console` prints a line and saves the HTML; `resend` sends for real.
   EMAIL_ADAPTER: z.enum(["console", "resend"]).default("console"),
   // Where the console adapter saves emails (gitignored). Relative to the API's cwd.

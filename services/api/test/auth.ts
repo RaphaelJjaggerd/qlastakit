@@ -60,6 +60,25 @@ export async function signIn(baseUrl: string, email: string, password = PASSWORD
   return { response: res, cookie: cookieOf(res) };
 }
 
+// Asks for a reset email. `redirectTo` is where the emailed link sends the browser with the token.
+export async function requestReset(baseUrl: string, email: string, redirectTo?: string) {
+  return fetch(`${baseUrl}/auth/request-password-reset`, post({ email, redirectTo }));
+}
+
+// Opens the emailed reset link without following its redirect and returns the token it carries
+// (or the error), as the web page would read them from its query.
+// `not` is the email already seen (the address got a verification email at sign-up).
+export async function followResetLink(baseUrl: string, email: string, not?: string) {
+  const { url } = await verificationLink(baseUrl, email, not);
+  const res = await fetch(url, { redirect: "manual" });
+  const location = new URL(res.headers.get("location") ?? "", "http://x");
+  return { status: res.status, token: location.searchParams.get("token"), location };
+}
+
+export async function setNewPassword(baseUrl: string, token: string, newPassword: string) {
+  return fetch(`${baseUrl}/auth/reset-password`, post({ token, newPassword }));
+}
+
 // A verified, signed-in user: the session cookie is ready to send as a `cookie` header.
 export async function signUpUser(baseUrl: string, email = `${randomUUID()}@example.com`) {
   await signUpUnverified(baseUrl, email);

@@ -17,6 +17,10 @@ export interface SessionSource {
   /** Resolve to Better Auth's error code on failure (`""` when it sent none), null on success. */
   signIn(email: string, password: string): Promise<string | null>;
   signUp(name: string, email: string, password: string): Promise<string | null>;
+  /** Asks for a reset email. The API answers the same for any address, so success says nothing about it. */
+  requestPasswordReset(email: string): Promise<string | null>;
+  /** Sets the new password with the token from the emailed link. */
+  resetPassword(token: string, newPassword: string): Promise<string | null>;
 }
 
 // On the server the before-load check has no browser cookie of its own: forward the one on
@@ -64,6 +68,17 @@ export function createAuthSession(client: WebAuthClient): SessionSource {
         password,
         callbackURL: appConfig.emailVerifiedPath,
       });
+      return error ? (error.code ?? "") : null;
+    },
+    requestPasswordReset: async (email) => {
+      const { error } = await client.requestPasswordReset({
+        email,
+        redirectTo: appConfig.resetPasswordPath,
+      });
+      return error ? (error.code ?? "") : null;
+    },
+    resetPassword: async (token, newPassword) => {
+      const { error } = await client.resetPassword({ token, newPassword });
       return error ? (error.code ?? "") : null;
     },
   };

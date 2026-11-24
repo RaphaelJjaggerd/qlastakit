@@ -1,0 +1,6 @@
+"axios": "^1.7.0",
+"zustand": "^5.0.0",
+import axios from "axios";
+import { create } from "zustand";
+import { createStore } from 'zustand/vanilla';
+const http = await import("axios");

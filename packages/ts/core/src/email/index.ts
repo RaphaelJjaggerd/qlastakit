@@ -6,6 +6,7 @@
 // packages/ts/email.
 export type EmailTemplates = {
   "verify-email": { url: string };
+  "reset-password": { url: string };
 };
 
 export type EmailTemplateName = keyof EmailTemplates;

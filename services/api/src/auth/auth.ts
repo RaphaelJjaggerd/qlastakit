@@ -22,7 +22,29 @@ export function createAuth(
     database: drizzleAdapter(getDb(), { provider: "pg", schema }),
     // Sign in is refused until the address is verified (403); with this on, sign-up returns
     // no session. (https://www.better-auth.com/docs/authentication/email-password)
-    emailAndPassword: { enabled: true, requireEmailVerification: true },
+    emailAndPassword: {
+      enabled: true,
+      requireEmailVerification: true,
+      // Queued like every send, not awaited (timing, and a throw here would not fail the
+      // request). Better Auth answers the same whether or not the address has an account.
+      // The token is new for every request, so each is its own key.
+      // (https://www.better-auth.com/docs/authentication/email-password, read 2026-11-25)
+      sendResetPassword: async ({ user, url, token }) => {
+        void deps
+          .sendEmail({
+            to: user.email,
+            template: "reset-password",
+            data: { url },
+            idempotencyKey: `reset-password:${token}`,
+          })
+          .catch((e: unknown) => deps.log(`could not queue reset email: ${String(e)}`));
+      },
+    },
+    // The limiter covers every auth route (its default rule plus the stricter built-in ones
+    // for sign-in and sign-up) and keeps its counts in the rate_limit table (migration 0003).
+    // Enabled explicitly: its own default is on only in production.
+    // (https://www.better-auth.com/docs/concepts/rate-limit, read 2026-11-25)
+    rateLimit: { enabled: env.AUTH_RATE_LIMIT, storage: "database" },
     emailVerification: {
       sendOnSignUp: true,
       // An unverified sign-in attempt sends a fresh link.
@@ -42,7 +64,11 @@ export function createAuth(
           .catch((e: unknown) => deps.log(`could not queue verification email: ${String(e)}`));
       },
     },
-    advanced: { database: { generateId: "uuid" } },
+    advanced: {
+      database: { generateId: "uuid" },
+      // Behind the proxies the real client IP is in one trusted header, named by env.
+      ipAddress: { ipAddressHeaders: [env.TRUSTED_IP_HEADER] },
+    },
   });
 }
 

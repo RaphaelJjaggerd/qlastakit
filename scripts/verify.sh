@@ -40,6 +40,9 @@ echo "fixtures: every check has its fixtures"
 # PRD 3.5: one icon set. Tabler only; any other icon dependency fails.
 node scripts/check-icons.mjs || exit 1
 
+# Card 2.4c: no axios or zustand in the web app.
+node scripts/check-web-deps.mjs || exit 1
+
 # PRD 2.5 / 3.5: token purity. No hardcoded color, shadow or surface in components
 # or the web app; they come from theme.css tokens.
 node scripts/check-tokens.mjs || exit 1

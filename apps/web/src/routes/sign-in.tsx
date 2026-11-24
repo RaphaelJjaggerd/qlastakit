@@ -16,16 +16,25 @@ export const Route = createFileRoute("/sign-in")({
   // The verification link comes back here: `?verified=1`, or `?error=…` for a bad token.
   // (TanStack parses `1` to a number.)
   // Optional keys, so links to /sign-in need no search.
-  validateSearch: (search: Record<string, unknown>): { verified?: 1; error?: string } => ({
+  // `?reset=1` is the redirect after a password reset.
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { verified?: 1; reset?: 1; error?: string } => ({
     ...(String(search.verified) === "1" && { verified: 1 as const }),
+    ...(String(search.reset) === "1" && { reset: 1 as const }),
     ...(typeof search.error === "string" && { error: search.error }),
   }),
   component: SignIn,
 });
 
 function SignIn() {
-  const { verified, error } = Route.useSearch();
-  return (
-    <AuthForm mode="sign-in" notice={error ? "linkInvalid" : verified ? "verified" : undefined} />
-  );
+  const { verified, reset, error } = Route.useSearch();
+  const notice = error
+    ? "linkInvalid"
+    : verified
+      ? "verified"
+      : reset
+        ? "passwordReset"
+        : undefined;
+  return <AuthForm mode="sign-in" notice={notice} />;
 }

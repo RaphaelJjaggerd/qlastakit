@@ -1,6 +1,6 @@
 // TypeScript view of the tables. The SQL in /db/migrations is the source of truth:
 // change the SQL first, then mirror it here (or run `pnpm --filter @qlastakit/db pull`).
-import { boolean, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const notes = pgTable("notes", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -52,6 +52,15 @@ export const account = pgTable("account", {
   password: text("password"),
   createdAt: timestamp("created_at", stamp).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", stamp).notNull().defaultNow(),
+});
+
+// Better Auth's rate limiter (0003). `lastRequest` is epoch milliseconds, so it is a bigint
+// read back as a number.
+export const rateLimit = pgTable("rate_limit", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
 
 export const verification = pgTable("verification", {
