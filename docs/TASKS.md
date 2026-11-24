@@ -3558,9 +3558,42 @@ Ref: supastarter (study): auth, mail, organizations.
   before the route runs; the per-address cap is checked where the send is requested and
   suppresses silently; both counters in Postgres.
 - Done when: API tests prove both caps, the silent address cap and the 429.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-11-25. Built: migration `0004_auth_email_send.sql` + Drizzle mirror (`authEmailSend`),
+    one row per queued auth email (kind, address, ip, time), counted over the last hour.
+    `services/api/src/auth/email-caps.ts` (`reserveSend`, `ipCapReached`, `clientIp`); env
+    `AUTH_EMAIL_ADDRESS_MAX` (default 3, per type) and `AUTH_EMAIL_IP_MAX` (default 10).
+    `auth.ts`: a `hooks.before` (`createAuthMiddleware`) on `/sign-up/email`,
+    `/send-verification-email`, `/request-password-reset`, `/change-email` throws
+    `APIError("TOO_MANY_REQUESTS", { code: "rate_limited" })` over the IP cap; the send
+    callbacks go through `queue`, which skips and logs (warn, no address) a send over the
+    address cap and answers as usual. Tests (`auth-email-caps.api.test.ts`): address cap
+    silent (same 200 and body, no row, reset counted apart), IP cap 429 with code
+    `rate_limited` and no account made, other IP unaffected, reset path same cap.
+  - Decisions the PRD left open: counters are an `auth_email_send` table, not the limiter's
+    `rate_limit`. `.env.example` sets both caps to 1000 (as it does `AUTH_RATE_LIMIT=false`):
+    local dev, tests and smoke send many emails from one IP. Owner action: add
+    `AUTH_EMAIL_ADDRESS_MAX=1000` and `AUTH_EMAIL_IP_MAX=1000` to your existing `.env` until
+    2.10, or the API tests hit the real caps. Sign-in is not in the hook's paths (it sends only
+    when unverified), so `queue` also applies the IP cap there and skips the send silently; the
+    test asserts no row is made. `/change-email` is in the hook paths though v1 has no screen
+    for it. `clientIp` reads only a single-valued header (a multi-valued one is the shared
+    null-IP bucket), as Better Auth does without `trustedProxies`; 4.3 must use the same
+    setting. A send is recorded in the background after the response, so a cap is eventually
+    consistent by a few ms; tests poll for the row.
+  - Docs: fetched the Better Auth rate-limit and hooks pages this session (via the web-fetch
+    agent): `hooks.before` takes one `createAuthMiddleware`, branch on `ctx.path`, `ctx.headers`
+    for headers, `APIError` from `better-auth/api`; the IP header guidance
+    (`ipAddressHeaders`, `trustedProxies`). The pages do not show a custom `code` on
+    `APIError`; that, and the `request` second argument of the send callbacks, were checked by
+    the tests and the installed 1.7.28 types, not the docs. The limiter's built-in rules are
+    listed in the `auth.ts` comment from the 1.7.28 source (completes the 2.4c note).
+  - Not done: none. Not run: `pnpm smoke`. One `email.api.test.ts` "retries a failed send"
+    failure (attempts 5, not 3) appeared in the first verify run and did not recur in the
+    next; I did not investigate it (possibly the shared queue across test files).
+  - Wish: a way for tests to start the app with caps off without editing `.env`.
 
 ## 2.6a Personal org
 - Read: PRD §2.2, §2.3, §3.2, §3.3

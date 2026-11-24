@@ -17,7 +17,11 @@ export class AuthModule {
           provide: AUTH,
           inject: [EmailService],
           useFactory: (email: EmailService): Auth =>
-            createAuth(env, { sendEmail: email.sendEmail, log: (m) => log.error(m) }),
+            createAuth(env, {
+              sendEmail: email.sendEmail,
+              log: (m) => log.error(m),
+              warn: (m) => log.warn(m),
+            }),
         },
         SessionGuard,
       ],

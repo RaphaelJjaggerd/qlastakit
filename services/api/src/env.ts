@@ -33,6 +33,11 @@ const schema = z.object({
   // it every request arrives from the proxy's address. The default works only behind a proxy
   // that sets or appends x-forwarded-for; task 4.3 sets Better Auth's trustedProxies.
   TRUSTED_IP_HEADER: z.string().min(1).default("x-forwarded-for"),
+  // Auth email caps per hour (PRD 2.3): per address, counted per type (verification, reset),
+  // and per client IP across all auth emails. .env.example raises them for local dev, the
+  // test run and the smoke run (one address or IP sends many); the cap tests set their own.
+  AUTH_EMAIL_ADDRESS_MAX: z.coerce.number().int().min(1).default(3),
+  AUTH_EMAIL_IP_MAX: z.coerce.number().int().min(1).default(10),
   // Email (PRD 2.4): `console` prints a line and saves the HTML; `resend` sends for real.
   EMAIL_ADAPTER: z.enum(["console", "resend"]).default("console"),
   // Where the console adapter saves emails (gitignored). Relative to the API's cwd.

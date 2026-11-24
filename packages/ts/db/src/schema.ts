@@ -1,6 +1,15 @@
 // TypeScript view of the tables. The SQL in /db/migrations is the source of truth:
 // change the SQL first, then mirror it here (or run `pnpm --filter @qlastakit/db pull`).
-import { bigint, boolean, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 export const notes = pgTable("notes", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -62,6 +71,22 @@ export const rateLimit = pgTable("rate_limit", {
   count: integer("count").notNull(),
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
+
+// Auth emails that were queued, for the per-address and per-IP caps (0004).
+export const authEmailSend = pgTable(
+  "auth_email_send",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind", { enum: ["verification", "reset"] }).notNull(),
+    address: text("address").notNull(),
+    ip: text("ip"),
+    createdAt: timestamp("created_at", stamp).notNull().defaultNow(),
+  },
+  (t) => [
+    index("auth_email_send_address_idx").on(t.address, t.kind, t.createdAt),
+    index("auth_email_send_ip_idx").on(t.ip, t.createdAt),
+  ],
+);
 
 export const verification = pgTable("verification", {
   id: uuid("id").primaryKey().defaultRandom(),

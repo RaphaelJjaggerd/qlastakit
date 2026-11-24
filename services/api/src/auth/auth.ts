@@ -4,8 +4,10 @@ import type { SendEmail } from "@qlastakit/core";
 import { schema } from "@qlastakit/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import type { Env } from "../env";
 import { getDb } from "../db";
+import { clientIp, EMAIL_PATHS, ipCapReached, reserveSend, type EmailKind } from "./email-caps";
 
 // Where the verification link lands after Better Auth has checked the token (a web route).
 // The sign-in screen shows the outcome from the query it adds.
@@ -13,13 +15,30 @@ export const VERIFIED_CALLBACK = "/sign-in?verified=1";
 
 export function createAuth(
   env: Env,
-  deps: { sendEmail: SendEmail; log: (message: string) => void },
+  deps: { sendEmail: SendEmail; log: (message: string) => void; warn: (message: string) => void },
 ) {
+  const db = getDb();
+  // Applies the email caps (PRD 2.3) where a send is requested. A suppressed send is logged
+  // (no address in the log line) and the caller carries on, so the response is the normal one.
+  const queue = async (
+    kind: EmailKind,
+    user: { email: string },
+    request: Request | undefined,
+    send: () => Promise<unknown>,
+  ) => {
+    const ip = clientIp(request?.headers, env);
+    const verdict = await reserveSend(db, env, { kind, address: user.email, ip });
+    if (verdict !== "ok") {
+      deps.warn(`${kind} email suppressed: ${verdict}`);
+      return;
+    }
+    await send();
+  };
   return betterAuth({
     baseURL: env.BETTER_AUTH_URL,
     basePath: "/api/auth",
     secret: env.BETTER_AUTH_SECRET,
-    database: drizzleAdapter(getDb(), { provider: "pg", schema }),
+    database: drizzleAdapter(db, { provider: "pg", schema }),
     // Sign in is refused until the address is verified (403); with this on, sign-up returns
     // no session. (https://www.better-auth.com/docs/authentication/email-password)
     emailAndPassword: {
@@ -30,20 +49,21 @@ export function createAuth(
       // The token is new for every request, so each is its own key.
       // Option names checked against the installed @better-auth/core 1.7.28 types and proved
       // by the tests; the docs page was not fetched.
-      sendResetPassword: async ({ user, url, token }) => {
-        void deps
-          .sendEmail({
+      sendResetPassword: async ({ user, url, token }, request) => {
+        void queue("reset", user, request, () =>
+          deps.sendEmail({
             to: user.email,
             template: "reset-password",
             data: { url },
             idempotencyKey: `reset-password:${token}`,
-          })
-          .catch((e: unknown) => deps.log(`could not queue reset email: ${String(e)}`));
+          }),
+        ).catch((e: unknown) => deps.log(`could not queue reset email: ${String(e)}`));
       },
     },
     // The limiter covers every auth route (default 100 per 60 s, plus the stricter built-in
-    // rules: sign-in and sign-up 3 per 10 s; request-password-reset, send-verification-email
-    // and forget-password 3 per 60 s) and keeps its counts in the rate_limit table (migration
+    // rules: 3 per 10 s on /sign-in*, /sign-up*, /change-password* and /change-email*; 3 per
+    // 60 s on /request-password-reset, /send-verification-email, /forget-password* and the
+    // two email-otp paths, per better-auth 1.7.28 rate-limiter/index.mjs) and keeps its counts in the rate_limit table (migration
     // 0003). Enabled explicitly: its own default is on only in production. Option names checked
     // against the installed @better-auth/core 1.7.28 types and proved by the tests; the docs
     // page was not fetched.
@@ -56,16 +76,30 @@ export function createAuth(
       // not fail the request anyway. Queueing is the send (PRD 2.4); a failure is logged.
       // The token is new for every link, so each link is its own key and a resend is a
       // real second email. (https://www.better-auth.com/docs/concepts/email)
-      sendVerificationEmail: async ({ user, url, token }) => {
-        void deps
-          .sendEmail({
+      sendVerificationEmail: async ({ user, url, token }, request) => {
+        void queue("verification", user, request, () =>
+          deps.sendEmail({
             to: user.email,
             template: "verify-email",
             data: { url },
             idempotencyKey: `verify-email:${token}`,
-          })
-          .catch((e: unknown) => deps.log(`could not queue verification email: ${String(e)}`));
+          }),
+        ).catch((e: unknown) => deps.log(`could not queue verification email: ${String(e)}`));
       },
+    },
+    // The per-IP email cap (PRD 2.3): checked before the route runs, so the 429 can carry our
+    // code. The limiter's own 429 body has none, so no limiter rule is used for this. Sends
+    // the hook does not see (an unverified sign-in) are held to the same cap in `queue`.
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (!(EMAIL_PATHS as readonly string[]).includes(ctx.path)) return;
+        if (await ipCapReached(db, env, clientIp(ctx.headers, env))) {
+          throw new APIError("TOO_MANY_REQUESTS", {
+            code: "rate_limited",
+            message: "Too many emails from this address, try again later",
+          });
+        }
+      }),
     },
     advanced: {
       database: { generateId: "uuid" },
