@@ -3530,6 +3530,26 @@ Ref: supastarter (study): auth, mail, organizations.
     only behind a proxy that sets or appends it, and that 4.3 sets `trustedProxies`. Owner
     action: add `AUTH_RATE_LIMIT=false` to your existing `.env` until 2.10. `scripts/verify.sh`
     passes. No stubs. Wish: none.
+  - Review: approved 2026-11-25. `scripts/verify.sh` passes (typecheck, lint, every check,
+    tests, contract). No runtime criterion on the card. Every finding from the first return is
+    fixed in the code: the doc comments say what was done, the reset test records the request
+    body, the rename fits what the test asserts, the error state starts at `null` (the `failed`
+    branch returns early at `password-reset.tsx:101`), and the `env.ts` comment is honest about
+    the default.
+    - Spec:
+      - [minor] `apps/web/src/features/auth/password-reset.test.tsx:59-65`: the "password is
+        changed" `findByText` assertion is there twice. Drop the second copy.
+    - Standards:
+      - [minor] `services/api/src/auth/auth.ts:44-46` and the retry log line: the 3 per 10 s rule
+        also covers `/change-password` and `/change-email`, and the 3 per 60 s rule also covers
+        `/email-otp/send-verification-otp` and `/email-otp/request-password-reset`
+        (`better-auth/dist/api/rate-limiter/index.mjs:305-318`). The first review's correction
+        left these out, and the builder copied it as logged. The comment reads as a full list,
+        so 2.5, which puts email caps on these routes, should complete it (`/change-email`
+        sends an email).
+    - Reference (supastarter, study mode):
+      - [minor] The vet report's "cite current docs" adaptation is still unmet. The retry logs
+        this honestly. 2.5 should fetch the Better Auth rate-limit page before it adds caps.
 
 ## 2.5 Auth email caps
 - Read: PRD §2.3
