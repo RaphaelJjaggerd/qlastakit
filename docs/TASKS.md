@@ -3557,9 +3557,13 @@ Ref: supastarter (study): auth, mail, organizations.
   before-hook throwing `APIError` 429 with code `rate_limited` (no limiter rule), checked
   before the route runs; the per-address cap is checked where the send is requested and
   suppresses silently; both counters in Postgres.
-- Done when: API tests prove both caps, the silent address cap and the 429.
+- Done when: API tests prove both caps, the silent address cap and the 429. Every test
+  that asserts a send did not happen fails on its email assertion (not on a counter-row
+  assertion) when its cap is raised out of reach: the builder runs each such test once
+  with the test's cap value temporarily raised, logs the assertion that failed, and
+  reverts the value. A test that can only fail on rows is named for rows.
 - Status: todo
-- Retries: 2
+- Retries: 0
 - Log:
   - 2026-11-25. Built: migration `0004_auth_email_send.sql` + Drizzle mirror (`authEmailSend`),
     one row per queued auth email (kind, address, ip, time), counted over the last hour.
@@ -3705,6 +3709,22 @@ Ref: supastarter (study): auth, mail, organizations.
       (0.5, 0.6, 1.7, 2.4c, 2.5 twice). The 2.G gate should turn the first into a standard
       with this example: a test that a send did not happen must make sure a wrong send would
       be visible (a distinct key or file).
+  - Advised: 2026-11-25: hint, with the card sharpened. The PRD is sound and the source
+    design after retry 1 is right (the second return says so); what failed twice is the
+    proof. Both attempts asserted "no email" through a channel where a wrong email could not
+    be seen: first the counter rows, then console files that a same-second verification
+    email overwrites. "Tests prove both caps" did not say how a non-send is proved, so the
+    criterion now asks for each such test to be seen failing on its email assertion with
+    the cap raised. Both returns stand; I do not disagree with either.
+  - Hint: leave `email-caps.ts`, the hook and `queue` as they are, and do not touch the
+    idempotency key or the console adapter in this card; only tests and comments change.
+    A verification token is a JWT over the address and user id with whole-second times, the
+    token is the key and the key is the file name, so put every over-cap request (the
+    unverified sign-in first) in a later second than the last allowed send to that address
+    before asserting no new email, and rename the 20-parallel address test to the rows it
+    proves instead of spreading it, since the per-IP parallel test already proves the effect.
+    Then state that same-second cause in the `auth.ts` verification comment and in the two
+    "cause not checked" test comments.
 
 ## 2.6a Personal org
 - Read: PRD §2.2, §2.3, §3.2, §3.3
