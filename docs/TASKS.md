@@ -3558,8 +3558,8 @@ Ref: supastarter (study): auth, mail, organizations.
   before the route runs; the per-address cap is checked where the send is requested and
   suppresses silently; both counters in Postgres.
 - Done when: API tests prove both caps, the silent address cap and the 429.
-- Status: done
-- Retries: 1
+- Status: todo
+- Retries: 2
 - Log:
   - 2026-11-25. Built: migration `0004_auth_email_send.sql` + Drizzle mirror (`authEmailSend`),
     one row per queued auth email (kind, address, ip, time), counted over the last hour.
@@ -3663,6 +3663,48 @@ Ref: supastarter (study): auth, mail, organizations.
     429; an unverified sign-in over the IP cap is a silent skip (a hook on sign-in would 429
     verified sign-ins too). `scripts/verify.sh` passes. Not run: `pnpm smoke`. Wish: a
     standard or check that a cap test asserts the effect (the email), not its bookkeeping.
+  - Review: returned 2026-11-25. `scripts/verify.sh` passes (typecheck, lint, every check,
+    tests, contract). No runtime criterion. The advisory-lock transaction in `reserveSend` is
+    sound: under READ COMMITTED the count after the lock sees the previous holder's committed
+    row, and the sorted keys give a fixed lock order. The per-IP parallel test proves the fix
+    by its effect (15 different addresses, exactly 3 emails). The "cause not checked" from the
+    retry entry is one grep away: Better Auth 1.7.28 `createEmailVerificationToken`
+    (`dist/api/routes/email-verification.mjs:14`) is `signJWT({ email, userId }, secret,
+    expiresIn)`. Its `iat` and `exp` are whole seconds, so two links for one user in the same
+    second are the same token. That gives the same `idempotencyKey` (`verify-email:${token}`)
+    and the same file (`adapter.ts:27` writes `<key>.html`). `emailsTo` counts distinct keys,
+    not sends.
+    - Spec:
+      - [must] `auth-email-caps.api.test.ts:152-166` "holds an unverified sign-in ... by
+        skipping the send": the sign-up and the sign-in come back to back (two row polls and
+        two password hashes, well under a second), so in most runs the sign-in's verification
+        token is the same JWT as the sign-up's. If the sign-in's send were wrongly queued, it
+        would carry the same key and overwrite the same file, and `emailsTo(email)` would
+        still be 1. The email assertion at `:165` passes whether or not the cap holds. Only the
+        row count at `:164` can fail, which is the bookkeeping the first return already
+        rejected (the same finding as before, still open for this test). Make the sign-in fall
+        in a later second than the sign-up (as the per-address test does with `sleep(1100)`)
+        so that a wrong send would be a new file.
+      - [minor] `:170-189` "queue at most the address cap ... from many IPs": the 20 resends
+        come in about the same second, so they are all one token and one file. `emailsTo <= 3`
+        cannot fail even if all 20 were queued. The row assertion `toBe(3)` is what catches a
+        race, and the per-IP parallel test covers the effect, so this is not a must. Either
+        rename the test to what it proves (at most 3 sends recorded), or spread the requests so
+        that their emails can be told apart.
+    - Standards:
+      - [must] `auth.ts` `sendVerificationEmail` comment: "The token is new for every link, so
+        each link is its own key and a resend is a real second email." That is false for
+        requests in the same second (see above). The retry entry knows this and left the
+        comment in place. The first project standard says a comment claims only what the code
+        does. Rewrite the comment to say what really happens (a resend in the same second is
+        the same key and is deduplicated). Also replace "Cause not checked" in the test
+        comments (`:78-80`, `:181`) with the cause. The reset comment ("new for every request")
+        is true: reset tokens are random ids.
+    - Recurrence: a test that proves bookkeeping, not the effect, now has its fourth case (1.6,
+      2.4c, 2.5, and 2.5 again). A comment or log claim the code does not back has its sixth
+      (0.5, 0.6, 1.7, 2.4c, 2.5 twice). The 2.G gate should turn the first into a standard
+      with this example: a test that a send did not happen must make sure a wrong send would
+      be visible (a distinct key or file).
 
 ## 2.6a Personal org
 - Read: PRD §2.2, §2.3, §3.2, §3.3
