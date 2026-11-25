@@ -3776,8 +3776,8 @@ Ref: supastarter (study): auth, mail, organizations.
   server's `auth` type.
 - Done when: an API test proves a new user has exactly one personal org and a new
   session is active in it.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-11-25. Built: migration `0005_organization.sql` (organization with `personal`
     boolean, member, invitation, `session.active_organization_id`) and its Drizzle mirror;
@@ -3796,6 +3796,68 @@ Ref: supastarter (study): auth, mail, organizations.
     org if the user hook failed (self-heal), so no session can start with a null org.
     Library calls: option names checked against the installed better-auth 1.7.28 sources
     and proved by tests; the docs pages were not fetched. Stubs: none. Wishes: none.
+  - Review: returned 2026-11-25. `scripts/verify.sh` passes (typecheck, lint, every check,
+    tests, contract). The card has no runtime criterion. The Done-when is met:
+    `personal-org.api.test.ts:41-49` signs up through the API and shows one personal owner
+    org with the session active in it, and `:51-59` shows that a later session uses the same
+    org. The migration and mirror match the 1.7.28 plugin schema
+    (`better-auth/dist/plugins/organization/schema.mjs`; there is no `updatedAt` on
+    organization, member or invitation). `disableOrganizationDeletion` is set, and the web
+    client declares `personal` by hand. One Standards [must]: a concurrency test that passes
+    without the lock it claims to prove.
+    - Spec:
+      - [minor] `services/api/src/auth/personal-org.ts:76-79` and the log ("the session hook
+        creates the org if the user hook failed (self-heal), so no session can start with a
+        null org"): nothing runs this branch. Every test user gets the org from the user
+        hook first. Remove a user's personal org (or insert a user row through Drizzle, so no
+        hook runs), sign in, and assert that the session is active in a new personal org.
+        The same setup can serve the Standards [must] below.
+      - [minor] The card says "confirm a boolean works" as a Better Auth additional field,
+        and the log says it does. But every test reads `personal` through Drizzle, and the
+        orgs are inserted through Drizzle, so Better Auth never reads or writes the field.
+        Show it through Better Auth: for example, `GET /auth/organization/list` returns
+        `personal: true` for the personal org. Otherwise, change the log to say only the
+        type was accepted.
+    - Standards:
+      - [must] `services/api/src/auth/personal-org.api.test.ts:74-82`, "makes one org when
+        called twice at once for the same user". `signUpUser` has already made the org
+        through the user-create hook, so both `ensurePersonalOrg` calls take the
+        `existing` early return (`personal-org.ts:51-52`). Nothing reaches the insert at
+        the same time. With the advisory lock deleted, the test still passes. Without the
+        lock, two creators both find nothing, both insert, and one retries its slug with a
+        suffix, so the user ends up with two personal orgs. The standard is "a test reaches
+        its asserted result only through the path its name claims" (1.5: the state was
+        already set before the step under test). The log lists this test as proof of the
+        lock decision. Start from a user with no personal org (delete their member and org
+        rows, or create the user row directly), then race the two calls. Check that the
+        test fails with the `pg_advisory_xact_lock` line commented out.
+      - [minor] `personal-org.api.test.ts:62-72`: `new Set(slugs).size === slugs.length` can
+        never fail, because `organization.slug` is `unique` (`0005_organization.sql:6`). The
+        assertion recomputes the schema, not the slug logic. Assert the second same-name
+        user's slug instead, for example that it matches `/^test-user-[0-9a-f]{8}$/`. If
+        the DB is not reset between runs, assert that it differs from the first user's.
+      - [minor] `personal-org.api.test.ts:103`: `expect(res.ok).toBe(false)` also passes on a
+        500. Assert the 404 and Better Auth's `ORGANIZATION_DELETION_DISABLED` code
+        (`better-auth/dist/plugins/organization/routes/crud-org.mjs:255-258`). The 2.4a
+        review gave the same minor (`auth.api.test.ts:51`).
+      - [minor] `personal-org.ts:13`: `/[̀-ͯ]/g` is a range of invisible combining marks
+        typed as raw characters. Write `/[̀-ͯ]/g` (or `/\p{M}/gu`) so a reader can
+        see what it strips.
+      - [minor] `personal-org.api.test.ts:91`: `and(eq(...))` has a single argument. Drop
+        the `and`.
+    - Reference (supastarter, study mode): no code was copied. The slug idea was taken,
+      and the vet report's racy check-then-create defect is avoided: the unique index
+      decides, then the slug is retried. [minor] The vet report's Adaptation section and
+      PRD §3.5 ask the log to cite the current docs for every library call. This card adds
+      the organization plugin, `databaseHooks`, `additionalFields` and `organizationClient`
+      without citing any of them. The log says so honestly. Recurrence: this was a [must]
+      in 2.4a, a [minor] in 2.4c and is a [minor] here. The 2.G gate should decide whether
+      "checked against installed sources" satisfies PRD §3.5, and write the answer into
+      the PRD or a check.
+    - Recurrence: a test whose asserted state already existed before the step under test was
+      returned in 1.5 and 1.6, and appears again here. The gate could add a standard line:
+      a concurrency or idempotency test starts from the state where the guarded branch
+      runs, and is shown to fail with the guard removed.
 
 ## 2.6b Create and switch
 - Read: PRD §2.3, §3.2, §3.4
