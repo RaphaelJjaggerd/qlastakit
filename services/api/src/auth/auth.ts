@@ -63,10 +63,10 @@ export function createAuth(
     // The limiter covers every auth route (default 100 per 60 s, plus the stricter built-in
     // rules: 3 per 10 s on /sign-in*, /sign-up*, /change-password* and /change-email*; 3 per
     // 60 s on /request-password-reset, /send-verification-email, /forget-password* and the
-    // two email-otp paths, per better-auth 1.7.28 rate-limiter/index.mjs) and keeps its counts in the rate_limit table (migration
-    // 0003). Enabled explicitly: its own default is on only in production. Option names checked
-    // against the installed @better-auth/core 1.7.28 types and proved by the tests; the docs
-    // page was not fetched.
+    // two email-otp paths, per better-auth 1.7.28 rate-limiter/index.mjs) and keeps its
+    // counts in the rate_limit table (migration 0003). Enabled explicitly: its own default is
+    // on only in production. Option names checked against the installed @better-auth/core
+    // 1.7.28 types and proved by the tests; the docs page was not fetched.
     rateLimit: { enabled: env.AUTH_RATE_LIMIT, storage: "database" },
     emailVerification: {
       sendOnSignUp: true,

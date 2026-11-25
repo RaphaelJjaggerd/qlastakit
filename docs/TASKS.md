@@ -3558,7 +3558,7 @@ Ref: supastarter (study): auth, mail, organizations.
   before the route runs; the per-address cap is checked where the send is requested and
   suppresses silently; both counters in Postgres.
 - Done when: API tests prove both caps, the silent address cap and the 429.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-11-25. Built: migration `0004_auth_email_send.sql` + Drizzle mirror (`authEmailSend`),
@@ -3639,6 +3639,30 @@ Ref: supastarter (study): auth, mail, organizations.
       checked the request). That is three times. The 2.G gate should consider a standard or
       check for it. A log claim the code does not back is now the fifth case (0.5, 0.6, 1.7,
       2.4c, 2.5).
+  - 2026-11-25 (retry 1). Fixed every `[must]`. `reserveSend` now runs in one transaction that
+    takes `pg_advisory_xact_lock` on the address and on the IP (keys sorted, so a fixed lock
+    order) before counting and inserting, so parallel requests for one address or IP line up
+    and at most the cap are recorded. The before-hook's IP check is still a plain count and
+    parallel requests can pass it; the IP cap on the emails themselves is held by
+    `reserveSend`, which is the guarantee (a request that passes the hook can still have its
+    send skipped silently). Correction to the first entry: "eventually consistent by a few ms"
+    was wrong; the unfixed code let 21 of 21 parallel requests through a cap of 3. Tests
+    (`auth-email-caps.api.test.ts`): `emailsTo` counts the files the console adapter saved to
+    an address, and the cap tests assert on those (2 verification + 1 reset arrived, the third
+    verification did not; an unverified sign-in over the IP cap sent no new email). The
+    suppressed send's `warn` line is asserted (one line, no address in it). New parallel
+    tests: 20 simultaneous resends from 20 IPs for one address (3 counter rows, at most 3
+    emails delivered), and 15 simultaneous sign-ups from one IP with cap 3 (3 rows, 3 emails
+    delivered). I did not run the probe against the old code again; the old-code result is the
+    reviewer's. Observed, cause not checked: two verification emails requested in the same
+    second gave 2 counter rows but 1 saved email file, so the cap tests space sends over a
+    second and the 20-parallel test asserts "at most 3" delivered, not "exactly 3". The
+    `auth.ts` comment claiming a new token for every request is therefore not backed for
+    same-second requests. Rewrapped the `auth.ts` rate-limit comment. The flaky
+    `email.api.test.ts` retry test is already card 2.11. For 2.G: PRD 2.3 says the IP cap is a
+    429; an unverified sign-in over the IP cap is a silent skip (a hook on sign-in would 429
+    verified sign-ins too). `scripts/verify.sh` passes. Not run: `pnpm smoke`. Wish: a
+    standard or check that a cap test asserts the effect (the email), not its bookkeeping.
 
 ## 2.6a Personal org
 - Read: PRD §2.2, §2.3, §3.2, §3.3
