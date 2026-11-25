@@ -3744,6 +3744,22 @@ Ref: supastarter (study): auth, mail, organizations.
 - Retries: 0
 - Log:
 
+## 2.11 Flaky email retry test
+- Read: PRD §2.4, §6
+- Build: find why `email.api.test.ts` "retries a failed send until it goes out" sometimes
+  counts 5 attempts instead of 3 (seen once in the 2.5 verify run, gone in the next; raised
+  in the 2.5 review), and fix the cause. The same file failed when 2.3 was returned, because
+  last run's jobs stayed in `pgboss.job` (`test/setup.ts` truncates only `public`). Lead,
+  not a finding: the test's `attempts` counter counts every send its worker runs, so a job
+  queued by another test or file and picked up by this worker would add to it. Reproduce it
+  first (a red run you can repeat), then fix; do not loosen the assertion or add retries.
+- Done when: the cause is named in the log and shown by a run that fails before the fix and
+  passes after it; `scripts/verify.sh` passes 5 times in a row against the same database,
+  with no reset between, and the log names the runs.
+- Status: todo
+- Retries: 0
+- Log:
+
 ## 2.G Phase 2 gate
 - Read: PRD §8, docs/STANDARDS.md, scripts/verify.sh
 - Done when: the six steps of the 0.G gate are logged for this phase, even if a decision
