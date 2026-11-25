@@ -5,9 +5,12 @@ import { schema } from "@qlastakit/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
+import { organization } from "better-auth/plugins";
+import { eq } from "drizzle-orm";
 import type { Env } from "../env";
 import { getDb } from "../db";
 import { clientIp, EMAIL_PATHS, ipCapReached, reserveSend, type EmailKind } from "./email-caps";
+import { ensurePersonalOrg, personalOrgForSession } from "./personal-org";
 
 // Where the verification link lands after Better Auth has checked the token (a web route).
 // The sign-in screen shows the outcome from the query it adds.
@@ -103,6 +106,44 @@ export function createAuth(
         }
       }),
     },
+    // Every user gets a personal org at sign-up and every new session starts in it (PRD 2.3).
+    // Hook shapes checked against the installed @better-auth/core 1.7.28 types and proved by the
+    // tests; the docs page was not fetched.
+    databaseHooks: {
+      user: {
+        create: {
+          after: async (user) => {
+            await ensurePersonalOrg(db, user);
+          },
+        },
+      },
+      session: {
+        create: {
+          before: async (session) => {
+            const [owner] = await db
+              .select({ id: schema.user.id, name: schema.user.name })
+              .from(schema.user)
+              .where(eq(schema.user.id, session.userId));
+            if (!owner) return;
+            return { data: { activeOrganizationId: await personalOrgForSession(db, owner) } };
+          },
+        },
+      },
+    },
+    plugins: [
+      organization({
+        // v1 has no delete-org screen and no way to lose a personal org (PRD 2.3).
+        disableOrganizationDeletion: true,
+        schema: {
+          organization: {
+            additionalFields: {
+              // Set by the user-create hook only, never by a client.
+              personal: { type: "boolean", required: false, defaultValue: false, input: false },
+            },
+          },
+        },
+      }),
+    ],
     advanced: {
       database: { generateId: "uuid" },
       // Behind the proxies the real client IP is in one trusted header, named by env.

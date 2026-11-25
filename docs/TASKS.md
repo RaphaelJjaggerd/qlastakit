@@ -3776,9 +3776,26 @@ Ref: supastarter (study): auth, mail, organizations.
   server's `auth` type.
 - Done when: an API test proves a new user has exactly one personal org and a new
   session is active in it.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-11-25. Built: migration `0005_organization.sql` (organization with `personal`
+    boolean, member, invitation, `session.active_organization_id`) and its Drizzle mirror;
+    the organization plugin in `auth.ts` with `disableOrganizationDeletion` and `personal`
+    as a boolean additional field (`input: false`; a boolean works, no text flag needed);
+    `auth/personal-org.ts`; a user-create `after` hook that makes the org (named after the
+    user, owner member) and a session-create `before` hook that sets it active; the web
+    auth client declares `personal` by hand via `organizationClient` (no server type
+    import). Tests in `personal-org.api.test.ts`: one personal org per new user, first and
+    later sessions active in it, same-name users get distinct slugs, two parallel
+    `ensurePersonalOrg` calls make one org, the stored session row has the active org, and
+    `organization/delete` is refused. Ref supastarter (study): took the slug idea only.
+    Open decisions taken: the slug is the name's slug, then on a unique-index conflict the
+    same plus a random suffix (retry on conflict, no check first, per the vet report's racy
+    defect); org creation takes a per-user advisory lock and the session hook creates the
+    org if the user hook failed (self-heal), so no session can start with a null org.
+    Library calls: option names checked against the installed better-auth 1.7.28 sources
+    and proved by tests; the docs pages were not fetched. Stubs: none. Wishes: none.
 
 ## 2.6b Create and switch
 - Read: PRD §2.3, §3.2, §3.4

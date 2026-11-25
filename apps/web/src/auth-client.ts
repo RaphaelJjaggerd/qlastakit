@@ -1,8 +1,9 @@
 // The Better Auth client (PRD 3.3: Better Auth's own client for everything it owns; these
 // routes stay outside the generated client). It never imports the server's `auth` type: any
-// additional field the server declares is declared here by hand. None yet; 2.6a adds the
-// organization plugin and its `personal` flag.
+// additional field the server declares is declared here by hand: the organization
+// plugin's `personal` flag (2.6a).
 import { createAuthClient } from "better-auth/react";
+import { organizationClient } from "better-auth/client/plugins";
 import { serverApiUrl } from "./api-url";
 
 type Options = {
@@ -20,6 +21,14 @@ function baseURL(): string {
 export function createWebAuthClient(options: Options = {}) {
   return createAuthClient({
     baseURL: baseURL(),
+    plugins: [
+      organizationClient({
+        // Declared by hand to match the server's additional field (never the server's type).
+        schema: {
+          organization: { additionalFields: { personal: { type: "boolean", required: false } } },
+        },
+      }),
+    ],
     fetchOptions: options.fetch ? { customFetchImpl: options.fetch } : undefined,
   });
 }
