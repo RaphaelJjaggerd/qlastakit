@@ -75,9 +75,9 @@ describe("auth email caps", () => {
       const email = fresh();
       const ip = "203.0.113.10";
       expect((await signUp(app.baseUrl, email, ip)).status).toBe(200); // verification 1
-      // Sends are spaced over a second: two verification links made in the same second looked
-      // identical in the first run here (2 counter rows, 1 email file), so they would not each
-      // show up as an email. Cause not checked.
+      // Sends are spaced over a second: the verification token is a JWT with whole-second
+      // times, and it is the key and the file name, so two links in the same second are one
+      // file. A wrong extra send must be a new file to be seen.
       const resend = async () => {
         await sleep(1100);
         return post(app.baseUrl, "/send-verification-email", { email }, ip);
@@ -92,7 +92,6 @@ describe("auth email caps", () => {
       const third = await resend(); // over the cap
       expect(third.status).toBe(200);
       expect(await third.json()).toEqual(secondBody);
-      expect(await sent(email, "verification")).toBe(2);
 
       // Reset has its own count. Its email arriving is the barrier: an email the third
       // request wrongly queued would have been delivered by then or just after.
@@ -103,6 +102,7 @@ describe("auth email caps", () => {
       await sleep(2000);
       // 2 verification + 1 reset reached the adapter; the third verification did not.
       expect(await emailsTo(email)).toBe(3);
+      expect(await sent(email, "verification")).toBe(2);
       // The suppressed send was logged, without the address.
       const suppressed = logs.filter((l) => l.includes("verification email suppressed"));
       expect(suppressed.length).toBe(1);
@@ -157,17 +157,19 @@ describe("auth email caps", () => {
       const other = fresh();
       expect((await signUp(app.baseUrl, other, ip)).status).toBe(200); // 2 of 2
       await expect.poll(() => sent(other)).toBe(1);
+      // A later second than the sign-up, so a wrongly queued link would be a new file.
+      await sleep(1100);
       const signIn = await post(app.baseUrl, "/sign-in/email", { email, password: PASSWORD }, ip);
       expect(signIn.status).toBe(403); // unverified, as always
       await expect.poll(() => emailsTo(email), { timeout: 10_000 }).toBe(1);
       await sleep(2000);
-      expect(await sent(email)).toBe(1);
       expect(await emailsTo(email)).toBe(1); // the sign-in sent no new email
+      expect(await sent(email)).toBe(1);
     }, 30_000);
   });
 
   describe("parallel requests", () => {
-    it("queue at most the address cap when many requests arrive at once from many IPs", async () => {
+    it("records at most the address cap in the counter when many requests arrive at once from many IPs", async () => {
       const app = await start({ AUTH_EMAIL_ADDRESS_MAX: 3, AUTH_EMAIL_IP_MAX: 1000 });
       try {
         const email = fresh();
@@ -178,12 +180,11 @@ describe("auth email caps", () => {
           ),
         );
         await expect.poll(() => sent(email, "verification")).toBe(3);
-        // Requests in one second look identical to the queue (see the first test), so fewer
-        // than 3 emails can arrive; what must hold is that never more than 3 do.
-        await expect.poll(() => emailsTo(email), { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+        // This proves the counter rows only. Requests in one second share one token, so one
+        // email file, and the email count could not tell 3 sends from 20. The per-IP parallel
+        // test below proves the effect (distinct addresses, so distinct files).
         await sleep(2000);
         expect(await sent(email, "verification")).toBe(3);
-        expect(await emailsTo(email)).toBeLessThanOrEqual(3);
       } finally {
         await app.close();
       }

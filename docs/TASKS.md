@@ -3562,7 +3562,7 @@ Ref: supastarter (study): auth, mail, organizations.
   assertion) when its cap is raised out of reach: the builder runs each such test once
   with the test's cap value temporarily raised, logs the assertion that failed, and
   reverts the value. A test that can only fail on rows is named for rows.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
   - 2026-11-25. Built: migration `0004_auth_email_send.sql` + Drizzle mirror (`authEmailSend`),
@@ -3725,6 +3725,24 @@ Ref: supastarter (study): auth, mail, organizations.
     proves instead of spreading it, since the per-IP parallel test already proves the effect.
     Then state that same-second cause in the `auth.ts` verification comment and in the two
     "cause not checked" test comments.
+  - 2026-11-25 (retry 2). Only tests and comments changed; `email-caps.ts`, the hook, `queue`,
+    the idempotency key and the console adapter are untouched. `auth.ts` verification comment
+    now states the cause (JWT over address and user id, whole-second times, token is the key:
+    a later second is a new email, the same second is deduplicated). The two "cause not
+    checked" test comments now give it (the cause is the reviewer's, from the 1.7.28 source; I
+    did not read the source myself). Sign-in test: `sleep(1100)` before the sign-in, so a wrongly
+    queued link would be a new file. The 20-parallel address test is renamed "records at most
+    the address cap in the counter ..." and its email assertions are removed (they could not
+    fail); the per-IP parallel test proves the effect. In the three email tests the email
+    assertion now comes before the row assertion. Cap-raised runs (each cap set to 1000, one
+    run of the file, then reverted): "skips the send over the cap" failed at
+    `expect(await emailsTo(email)).toBe(3)` (received 4); "holds an unverified sign-in"
+    failed at `expect(await emailsTo(email)).toBe(1)` (received 2); "queue at most the IP cap
+    ..." failed at the `expect.poll(delivered).toBe(3)` (received 15). The first run of this
+    exercise failed the first two on their row assertions (`sent` 3 not 2, 2 not 1) before the
+    email one; that is why the order was changed, then re-run. The 429 test, which asserts a
+    status and not an email, failed on the 429 status (200). `scripts/verify.sh` passes with
+    the caps reverted. Not run: `pnpm smoke`. Wish: none new.
 
 ## 2.6a Personal org
 - Read: PRD §2.2, §2.3, §3.2, §3.3

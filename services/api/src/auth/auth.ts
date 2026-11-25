@@ -74,8 +74,10 @@ export function createAuth(
       sendOnSignIn: true,
       // Better Auth's docs say not to await the send here (timing), and a throw here would
       // not fail the request anyway. Queueing is the send (PRD 2.4); a failure is logged.
-      // The token is new for every link, so each link is its own key and a resend is a
-      // real second email. (https://www.better-auth.com/docs/concepts/email)
+      // The token is a JWT over the address and user id with whole-second times (Better Auth
+      // 1.7.28), and it is the key. A link made in a later second is a new key and a real
+      // second email; a resend in the same second is the same key and is deduplicated.
+      // (https://www.better-auth.com/docs/concepts/email)
       sendVerificationEmail: async ({ user, url, token }, request) => {
         void queue("verification", user, request, () =>
           deps.sendEmail({
