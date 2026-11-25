@@ -3743,6 +3743,25 @@ Ref: supastarter (study): auth, mail, organizations.
     email one; that is why the order was changed, then re-run. The 429 test, which asserts a
     status and not an email, failed on the 429 status (200). `scripts/verify.sh` passes with
     the caps reverted. Not run: `pnpm smoke`. Wish: none new.
+  - Review: approved 2026-11-25. `scripts/verify.sh` passes (typecheck, lint, every check,
+    tests, contract). No runtime criterion. The checker checked the cap-raised criterion
+    itself instead of taking it from the log. It made a throwaway copy of the three tests that
+    assert a non-send, with every cap set to 1000, and deleted the copy after the run. All
+    three failed on an email assertion: per-address 4 not 3, unverified sign-in 2 not 1,
+    per-IP parallel 15 not 3. The same-second cause was checked in the 1.7.28 source:
+    `signJWT` (`dist/crypto/jwt.mjs:6`) uses `setIssuedAt()` and a whole-second `exp`, and the
+    sign-up, sign-in and resend paths pass `{ userId }` as the extra payload. So the new
+    `auth.ts` comment and the two test comments are accurate. Each over-cap request now comes
+    at least 1.1 s after the last allowed send to that address, so a wrong send would be a new
+    file. The 20-parallel address test is named for the rows it proves, as the card asks. The
+    diff touches only tests and comments, as the hint asked.
+    - Spec: no findings.
+      - [minor] Carried to 2.G from the first return: PRD 2.3 says "IP cap hit: 429", but an
+        unverified sign-in over the IP cap skips the send silently. The decision and its
+        reason are logged. The PRD wording should match.
+    - Standards: no findings.
+    - [minor] bookkeeping: `Retries` reads 0 after two returns. Neither return incremented it.
+      The same thing happened on 1.4, 1.6 and 2.3, and the owner's 2.G note already covers it.
 
 ## 2.6a Personal org
 - Read: PRD §2.2, §2.3, §3.2, §3.3
