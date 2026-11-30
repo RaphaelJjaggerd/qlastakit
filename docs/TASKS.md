@@ -4558,6 +4558,40 @@ Ref: supastarter (study): auth, mail, organizations.
     `EMAIL_ADAPTER=resend` smoke run is the earlier one. Not run: the 5-green-runs check
     (2.11's). Stubs: none. Wish: the same as before, one-command env planting without a
     prompt. Not decided: whether the 2.G gate adds the "claims are probed" `/task` step.
+  - Review: approved 2026-11-30
+    - Checked: `scripts/verify.sh` ran twice. Run 1 failed only on `auth-email-caps.api.test.ts`
+      (2 tests "timed out in 30000ms"; the file took 69 s in the suite). That file is not in
+      this diff; run alone it passed 5 of 5 in 21 s. Run 2 passed. `pnpm smoke` passed
+      (1 test, 33 s), and after it `apps/web/dist/client/assets` holds no
+      `component-preview-*` file, so the smoke build is now a production build. Read Vite
+      8.3.8's `loadEnv` (`dist/node/chunks/node.js:6169`): with `envDir: false` it reads no
+      file. The retry fixed both [must]s from the first review: `vite.config.ts:12` uses
+      `viteEnvDir()`, and the Playwright comment says only what each switch does. Not re-run
+      by the checker: smoke with a planted `EMAIL_ADAPTER=resend`.
+    - Spec:
+      - [minor] `apps/web/src/root-env.test.ts:50-61` passes `envDir: viteEnvDir()` to
+        `resolveConfig` itself and never loads `vite.config.ts`. If `vite.config.ts:12` went
+        back to `rootEnvDir`, the test would stay green. The log says "now true by that test
+        for Vite", but the test proves `viteEnvDir()` and Vite's `false`, not the config
+        wiring. The wiring is a one-line change you can see in the diff, so this is a minor.
+        It is still the STANDARDS line 1 pattern, a claim one step wider than its proof,
+        which the first review flagged as recurring.
+      - [minor] Vite copies every `VITE_*` key in `process.env` into the bundle whatever
+        `envDir` is (`node.js:6194`). `testEnv()` overrides only the keys `.env.example`
+        lists. A root `.env` loaded by mise (activated shell or `mise run`) with a `VITE_`
+        key that `.env.example` lacks still reaches the smoke bundle. The same holds for any
+        unlisted key the API reads; `ORGANIZATION_LIMIT` was one, and this retry fixed it by
+        hand. Nothing leaks today. For the 2.G gate: a verify check that every key
+        `services/api/src/env.ts` (and any web `VITE_` read) uses is listed in `.env.example`
+        would close this class mechanically.
+      - [minor] Verify run 1's timeout supports the 2.G note on suite runtime: the email-caps
+        file is about 3x slower in the full suite than alone, and two of its tests came
+        within reach of the 30 s timeout that f4d7678 raised.
+    - Standards:
+      - [minor] The smoke run still prints Vite's native-config-loader warning about
+        `import "./root-env"` without an extension (`apps/web/vite.config.ts:5`). 2.9's log
+        wished for 2.10 to fix it; this diff edited that import line and left the warning.
+    - Reference: no `Ref:` line.
 
 ## 2.11 Flaky email retry test
 - Read: PRD §2.4, §6
