@@ -4330,6 +4330,29 @@ Ref: supastarter (study): auth, mail, organizations.
     self-demotion by an admin (Better Auth allows it); the web hides the controls. Stubs: none.
     Not done: web handling of `not_a_member` (PRD 3.2), still owned by no card; for the Phase 2
     gate. No red run of the new web test on the old code was made. `scripts/verify.sh` passed.
+  - Review: approved 2026-11-30
+    - Checked: `scripts/verify.sh` passed. `pnpm smoke --retries=0` passed on the first run
+      (12.5s), including the new step where the admin (`guestPage`) opens Members from the nav,
+      sees no controls on their own row and makes Second Tester an admin, with that page's
+      console errors in the guard. Both earlier [must]s are fixed. `members-list.test.tsx` would
+      fail on the old code: Adam is an admin row marked `self`, and the old `controls()` only
+      skipped owners, so "Make Adam a member" would render.
+    - Spec:
+      - [minor] `member-rules.test.ts:7-13`: `codeOf` returns `undefined` for any throw with no
+        `body.code`, so the "allows" case (`:31-34`) would still pass if the function threw some
+        other error. Have it return a sentinel for a throw without a code, or assert
+        `not.toThrow()` for the allowed cases.
+    - Standards:
+      - [minor] `members-list.tsx:1-2`: the header still says "the owner's row simply has no
+        controls". The signed-in user's row has none now either (`:51-52`). A comment claims
+        only what the code does.
+      - [minor] `session.ts:161-164`: every members fetch also calls `getSession()` to find the
+        user's id. That works, but the session is already known to the router; reuse it if a
+        later card touches this.
+    - Reference: no `Ref:` line.
+    - Recurring: the web handling of `not_a_member` (PRD 3.2: set the personal org active,
+      reload) is now logged as not built on 2.7 and on both 2.8b entries, and still no card
+      owns it. The 2.G gate must give it a card.
 
 ## 2.9 Smoke on a production build
 - Read: PRD §6
