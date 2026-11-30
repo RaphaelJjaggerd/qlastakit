@@ -3984,6 +3984,28 @@ Ref: supastarter (study): auth, mail, organizations.
     mirror. Stubs: none. Wishes: none. Not done: the new isolation tests were not run red
     against the old unscoped code; I only ran them green. The web app's 403 `not_a_member`
     handling (set personal org active, reload; PRD 3.2) is not built here.
+  - Review: approved 2026-11-30. `scripts/verify.sh` passes (org-id and the API tests
+    included). Checker probe: `CREATE TABLE Widgets`, quoted `public."gadgets"` and a
+    `parent_organization_id` look-alike are all flagged; a table with `organization_id` passes.
+    The isolation tests check behaviour: unscoped code would fail them (b would see
+    `a-secret`, the second org would list `personal-note`).
+    - [minor] Spec: PRD 3.1 says the controller builds the org context; here `SessionGuard`
+      builds it (`services/api/src/auth/session.guard.ts:24-27`) and `@Org()` passes it in. A
+      fair adaptation, but it is a decision the PRD's wording did not leave open, and the log
+      does not name it.
+    - [minor] Spec: the web app's handling of `not_a_member` (PRD 3.2: set the personal org
+      active, reload) is logged as not built, and no card's Build line owns it. 2.8b only
+      tests the API code. The gate should give it a card or add it to 2.8b.
+    - [minor] Spec: PRD 3.1 says a product table has "a UUID key and timestamps"; `notes` has
+      only `created_at` (from before this card), and `check-org-id.mjs` checks only the org id.
+    - [minor] Standards (possible speculative generality): `requireOrg` is exported from
+      `packages/ts/core/src/index.ts:3`, but nothing outside core uses it.
+    - [minor] Standards (possible duplicated code): `createAndActivate` in
+      `notes.isolation.api.test.ts:34` repeats the org-create fetch in
+      `org-limit.api.test.ts:14`. Before 2.8a/b add a third copy, move it into `test/auth.ts`.
+    - [minor] Standards: `session.session as { activeOrganizationId?: ... }`
+      (`session.guard.ts:24`) and `Request & { orgContext?: OrgContext }` (twice) are casts
+      that hide a type gap. A single request type would hold the shape in one place.
 
 ## 2.8a Invites
 - Read: PRD §2.3
