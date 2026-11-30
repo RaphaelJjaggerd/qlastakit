@@ -4442,6 +4442,36 @@ Ref: supastarter (study): auth, mail, organizations.
 - Status: todo
 - Retries: 0
 - Log:
+  - 2026-11-30: blocked, waiting for: a machine that runs the auth-heavy API tests inside
+    their 5s timeout. Built, uncommitted in the working tree:
+    - `testEnv()` in `services/api/test/urls.ts`: `.env.example` values over the inherited
+      env (so mise's root `.env` cannot win), except `DATABASE_URL` and `TEST_DB_NAME`.
+    - `playwright.config.mts` assigns `testEnv()` into `process.env` (replacing
+      `loadEnvFile`), starts the API with the new `serve` script (`tsx src/index.ts`, no
+      `--env-file`), drops the `EMAIL_ADAPTER` pin, and sets `NO_ROOT_ENV=1` on the web
+      server. `apps/web/root-env.ts` returns `process.env` and reads no file when it is set.
+    - Tests: `services/api/src/test-env.test.ts` (4) and one case in
+      `apps/web/src/root-env.test.ts`. Red run before the change: 5 of the 8 tests in those
+      two files failed (the other 3 are the earlier root-env cases). Green after: not run in
+      isolation, but verify showed them passing.
+    - Dev is unchanged: `start` and `dev` still load the root `.env`.
+    - Why blocked: `scripts/verify.sh` ran 3 times and each failed on `members.api.test.ts`
+      and `invites.api.test.ts` with "Test timed out in 5000ms" (5 to 10 failures, varying).
+      With my changes stashed, those two files failed the same 8 tests, so the cause is not
+      this card. Run with `--testTimeout=60000`, `members.api.test.ts` passes 6 of 6 (40s for
+      the file), so the tests are slow on this machine now, not wrong. I did not find what
+      is slowing it (no process listing was allowed). Not run: the smoke run
+      (`pnpm smoke`) with a planted `EMAIL_ADAPTER=resend`; the card's "Done when" is shown
+      by the unit tests only until it is run.
+    - Wish: the API test timeout set in `vitest.config.ts` from a measured sign-up cost, and
+      2.11's 5-green-runs check, would have caught this.
+  - 2026-11-30 Raphael: unblocked. Cause of the timeouts: the members tests take 3.9 to 5.0 s
+    each and the invites tests 1.2 to 3.8 s, against Vitest's 5 s default (measured; no stray
+    servers, Postgres idle, test DB small). API test timeout raised to 30 s in its own commit
+    (f4d7678); `scripts/verify.sh` then passed with this card's uncommitted work in the tree.
+    Set back to `todo`; the partial work stays in the working tree, uncommitted, for the next
+    builder to finish, not redo. Still to do: run the new tests in isolation green, run
+    `pnpm smoke` with a planted `EMAIL_ADAPTER=resend` (not the real `.env`), log, commit.
 
 ## 2.11 Flaky email retry test
 - Read: PRD §2.4, §6
@@ -4477,6 +4507,11 @@ Ref: supastarter (study): auth, mail, organizations.
   step (the code or lock it proves removed, or run on the old code) and green after, both
   runs named in the log; and whether `/task` or `/review` carries that rule. 2.11 already
   asks for it.
+- Note (owner, 2026-11-30): 2.10 blocked on API test timeouts. The members tests take 3.9
+  to 5.0 s each because every test signs up several users through the real API, about a
+  second each; the API timeout is now 30 s (f4d7678). Not yet known: what makes one sign-up
+  cost a second (password hashing is the guess, not shown). The gate decides whether to
+  measure it, and whether the suite's runtime needs a budget before CI runs it on every PR.
 - Note (owner, 2026-11-24): the 2.3 reviewer reported that `Retries` stayed at 0 after two
   returns. Check how `run-tasks.sh` counts retries. Found when the note was added:
   `run-tasks.sh` reads the card's `Retries:` field (`retries()`) and wakes `/advise` at 2;
