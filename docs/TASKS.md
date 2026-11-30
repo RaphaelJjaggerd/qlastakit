@@ -3871,6 +3871,9 @@ Ref: supastarter (study): auth, mail, organizations.
     combining-mark range; the single-argument `and` is gone. Not done: the docs-citation
     minor (no current-docs citation for the organization plugin, `databaseHooks`,
     `additionalFields`, `organizationClient`); left for the 2.G decision the review names.
+    Per the builder's own report, those option names were checked against the installed
+    sources, not the docs pages; the race proof needed warm connections (on a cold pool the
+    first call finished before the second connected, so nothing overlapped).
     `scripts/verify.sh` passes. Open decisions: none. Stubs: none. Wish: none.
 
 ## 2.6b Create and switch
