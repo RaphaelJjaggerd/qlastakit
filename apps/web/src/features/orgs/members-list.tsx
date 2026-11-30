@@ -8,8 +8,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { MessageKey } from "@/i18n";
 import type { MemberSummary } from "@/session";
-
-const MEMBERS_KEY = ["members"] as const;
+import { ORGS_KEY } from "./keys";
 
 const ERROR_KEYS: Record<string, MessageKey> = {
   owner_role_fixed: "org.members.error.owner",
@@ -25,7 +24,14 @@ export function MembersList() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const { sessionSource } = router.options.context;
-  const members = useQuery({ queryKey: MEMBERS_KEY, queryFn: () => sessionSource.members() });
+  // Keyed by the active org so a switch never shows the previous org's members.
+  const orgs = useQuery({ queryKey: ORGS_KEY, queryFn: () => sessionSource.organizations() });
+  const activeId = orgs.data?.activeId ?? null;
+  const members = useQuery({
+    queryKey: ["members", activeId],
+    queryFn: () => sessionSource.members(),
+    enabled: activeId !== null,
+  });
   const [error, setError] = useState<MessageKey | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -38,11 +44,12 @@ export function MembersList() {
       setError(ERROR_KEYS[failure] ?? "org.error.generic");
       return;
     }
-    await queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
+    await queryClient.invalidateQueries({ queryKey: ["members", activeId] });
   }
 
   function controls(m: MemberSummary) {
-    if (m.roles.includes("owner")) return null;
+    // No controls on the owner, and none on your own row: leaving an org is not in v1 (PRD 2.3).
+    if (m.roles.includes("owner") || m.self) return null;
     const isAdmin = m.roles.includes("admin");
     return (
       <div className="flex gap-2">
@@ -72,6 +79,11 @@ export function MembersList() {
 
   return (
     <div className="max-w-2xl space-y-4">
+      {(members.isError || orgs.isError) && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("org.error.generic")}
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {t(error)}

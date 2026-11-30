@@ -4242,7 +4242,7 @@ Ref: supastarter (study): auth, mail, organizations.
   (admins cannot remove or demote the owner; the owner cannot remove or demote
   themselves; no one can be made owner); a removed member's next request gets the coded
   not-a-member error; runtime: an admin changes a member's role in the screen.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-11-30. Built: `member-rules.ts` (`checkRoleChange`, `checkRemoval`) wired into
@@ -4313,6 +4313,23 @@ Ref: supastarter (study): auth, mail, organizations.
       reload) is logged as not built for the second time (2.7 review, here), and still no
       card's Build line owns it. The phase gate should give it a card. The self-removal
       [must] above makes it more pressing.
+  - 2026-11-30 (retry 1). Fixed both [must]s. (1) Smoke: the owner invites a second member
+    ("Second Tester", set up over the API: sign-up, verify link, sign-in, accept); the guest,
+    now an admin, reloads, opens Members in their own browser (console guard on that page) and
+    makes the second member an admin; the row shows Admin. `pnpm smoke --retries=0` passed on
+    the final run; two earlier runs failed on my own smoke code (wrong email link picked; a
+    regex matching the user menu), fixed. (2) Self row: `SessionSource.members()` now marks
+    `self` (member's userId vs the session user); `members-list.tsx` shows no controls on the
+    owner's or the signed-in user's row. New `members-list.test.tsx` asserts buttons for
+    another member and none for the owner or self; the smoke asserts no controls on the admin's
+    own row. Minors: `members.api.test.ts` asserts the real codes (401
+    `YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER`, 400 `..._AS_THE_ONLY_OWNER`) and reads the
+    member list back for the new role; new `member-rules.test.ts` unit-tests the hook branches;
+    members query key now includes the active org id (fed by the orgs query); a failed query
+    shows the generic error. Open decision taken: the API does not refuse self-removal or
+    self-demotion by an admin (Better Auth allows it); the web hides the controls. Stubs: none.
+    Not done: web handling of `not_a_member` (PRD 3.2), still owned by no card; for the Phase 2
+    gate. No red run of the new web test on the old code was made. `scripts/verify.sh` passed.
 
 ## 2.9 Smoke on a production build
 - Read: PRD §6

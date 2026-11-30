@@ -51,6 +51,8 @@ export interface MemberSummary {
   name: string;
   email: string;
   roles: Role[];
+  /** The signed-in user's own membership. */
+  self: boolean;
 }
 
 // Better Auth wants a slug; v1 has none in URLs (PRD 3.2), so it is the name's slug plus a
@@ -156,12 +158,17 @@ export function createAuthSession(client: WebAuthClient): SessionSource {
       return error ? (error.code ?? "") : null;
     },
     members: async () => {
-      const { data } = await client.organization.listMembers();
-      return (data?.members ?? []).map((m) => ({
+      const [list, current] = await Promise.all([
+        client.organization.listMembers(),
+        client.getSession(),
+      ]);
+      const me = current.data?.user.id;
+      return (list.data?.members ?? []).map((m) => ({
         id: m.id,
         name: m.user.name,
         email: m.user.email,
         roles: roles(m.role),
+        self: m.userId === me,
       }));
     },
     updateMemberRole: async (memberId, role) => {

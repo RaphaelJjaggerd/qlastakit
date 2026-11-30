@@ -160,6 +160,50 @@ test("signs up, signs in and creates a note", async ({ page, browser, baseURL })
   await page.getByRole("button", { name: "Make Guest Tester an admin" }).click();
   await expect(page.getByTestId(`role-${guest}`)).toHaveText("Admin");
 
+  // A second member joins (set up through the API; the screens were covered above), then the
+  // guest, now an admin, opens Members in their own browser and changes that member's role.
+  const second = `second-${stamp}@example.com`;
+  const origin = { origin: baseURL! };
+  const secondContext = await browser.newContext({ baseURL });
+  const secondInvite = await page.request.post("/api/auth/organization/invite-member", {
+    data: { email: second, role: "member" },
+    headers: origin,
+  });
+  expect(secondInvite.ok()).toBe(true);
+  const secondInvitationId = ((await secondInvite.json()) as { id: string }).id;
+  const signedUp = await secondContext.request.post("/api/auth/sign-up/email", {
+    data: { name: "Second Tester", email: second, password },
+    headers: origin,
+  });
+  expect(signedUp.ok()).toBe(true);
+  expect(
+    (await secondContext.request.get(await emailLink(second, "/api/auth/verify-email"))).ok(),
+  ).toBe(true);
+  const signedIn = await secondContext.request.post("/api/auth/sign-in/email", {
+    data: { email: second, password },
+    headers: origin,
+  });
+  expect(signedIn.ok()).toBe(true);
+  const accepted = await secondContext.request.post("/api/auth/organization/accept-invitation", {
+    data: { invitationId: secondInvitationId },
+    headers: origin,
+  });
+  expect(accepted.ok()).toBe(true);
+  await secondContext.close();
+
+  await guestPage.reload();
+  await guestPage.waitForLoadState("networkidle");
+  await guestPage.getByRole("link", { name: "Members", exact: true }).click();
+  await expect(guestPage).toHaveURL(/\/settings\/members$/);
+  await guestPage.waitForLoadState("networkidle");
+  await expect(guestPage.getByTestId(`role-${second}`)).toHaveText("Member");
+  // An admin has no controls on their own row.
+  await expect(guestPage.getByRole("button", { name: /^(Make|Remove) Guest Tester/ })).toHaveCount(
+    0,
+  );
+  await guestPage.getByRole("button", { name: "Make Second Tester an admin" }).click();
+  await expect(guestPage.getByTestId(`role-${second}`)).toHaveText("Admin");
+
   const errors = [...consoleErrors, ...(await stored(page)), ...(await stored(guestPage))];
   await guestContext.close();
   expect(errors).toEqual([]);

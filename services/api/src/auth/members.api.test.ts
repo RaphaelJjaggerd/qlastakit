@@ -56,14 +56,28 @@ const remove = (cookie: string, orgId: string, memberId: string) =>
 describe("members and roles", () => {
   it("lets the owner and an admin change a member's role", async () => {
     const t = await team();
+    const roleOf = async (id: string) => {
+      const res = await fetch(
+        `${app.baseUrl}/auth/organization/list-members?organizationId=${t.orgId}`,
+        { headers: { cookie: t.owner.cookie } },
+      );
+      const list = ((await res.json()) as { members: { id: string; role: string }[] }).members;
+      return list.find((m) => m.id === id)?.role;
+    };
     expect((await setRole(t.owner.cookie, t.orgId, t.ids.member, "admin")).status).toBe(200);
+    expect(await roleOf(t.ids.member)).toBe("admin");
     expect((await setRole(t.admin.cookie, t.orgId, t.ids.member, "member")).status).toBe(200);
+    expect(await roleOf(t.ids.member)).toBe("member");
   });
 
   it("refuses a member changing roles or removing anyone", async () => {
     const t = await team();
     expect((await setRole(t.plain.cookie, t.orgId, t.ids.admin, "member")).status).toBe(403);
-    expect((await remove(t.plain.cookie, t.orgId, t.ids.admin)).status).toBe(401);
+    const removal = await remove(t.plain.cookie, t.orgId, t.ids.admin);
+    expect([removal.status, removal.body.code]).toEqual([
+      401,
+      "YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER",
+    ]);
   });
 
   it("refuses an admin demoting or removing the owner", async () => {
@@ -74,8 +88,10 @@ describe("members and roles", () => {
       403,
       "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER",
     ]);
-    expect(removal.status).toBeGreaterThanOrEqual(400);
-    expect(removal.body.code).toBeDefined();
+    expect([removal.status, removal.body.code]).toEqual([
+      400,
+      "YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER",
+    ]);
   });
 
   it("refuses the owner demoting or removing themselves", async () => {
