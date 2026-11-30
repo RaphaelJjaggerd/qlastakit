@@ -3,14 +3,14 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 // The link in the console email saved for `email` (the adapter writes a `to:` header comment).
-async function verificationLink(email: string): Promise<string> {
+async function verificationLink(email: string, contains = ""): Promise<string> {
   const dir = process.env.EMAIL_CONSOLE_DIR!;
   const end = Date.now() + 15_000;
   while (Date.now() < end) {
     for (const name of await readdir(dir).catch(() => [] as string[])) {
       const html = await readFile(join(dir, name), "utf8");
       const href = html.startsWith(`<!-- to: ${email} -->`) && /href="([^"]+)"/.exec(html)?.[1];
-      if (href) return href.replaceAll("&amp;", "&");
+      if (href && href.includes(contains)) return href.replaceAll("&amp;", "&");
     }
     await new Promise((r) => setTimeout(r, 200));
   }
@@ -112,6 +112,36 @@ test("signs up, signs in and creates a note", async ({ page }) => {
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
   await expect(page.getByRole("button", { name: `Organization: ${renamed}` })).toBeVisible();
+
+  // Invite a new address to the org; the guest follows the console link, signs up, verifies,
+  // signs in (which must end on the accept page, not `/`) and accepts (PRD 2.3).
+  const guest = `guest-${stamp}@example.com`;
+  const invited = await page.request.post("/api/auth/organization/invite-member", {
+    data: { email: guest, role: "member" },
+    headers: { origin: "http://localhost:3100" },
+  });
+  expect(invited.ok()).toBe(true);
+  const guestPage = await (await page.context().browser()!.newContext()).newPage();
+  guestPage.on("pageerror", (err) => consoleErrors.push(err.message));
+  await guestPage.goto(await verificationLink(guest, "/accept-invitation/"));
+  await expect(guestPage.getByText("You are invited")).toBeVisible();
+  await guestPage.waitForLoadState("networkidle");
+  await guestPage.getByRole("link", { name: "Create account" }).click();
+  await expect(guestPage.getByLabel("Email")).toHaveValue(guest);
+  await guestPage.waitForLoadState("networkidle");
+  await guestPage.getByLabel("Name").fill("Guest Tester");
+  await guestPage.getByLabel("Password").fill(password);
+  await guestPage.getByRole("button", { name: "Create account" }).click();
+  await expect(guestPage.getByText("Check your email")).toBeVisible();
+  await guestPage.goto(await verificationLink(guest, "/api/auth/verify-email"));
+  await expect(guestPage).toHaveURL(/\/sign-in\?verified=1&invite=/);
+  await guestPage.waitForLoadState("networkidle");
+  await guestPage.getByLabel("Password").fill(password);
+  await guestPage.getByRole("button", { name: "Sign in" }).click();
+  await expect(guestPage).toHaveURL(/\/accept-invitation\//);
+  await guestPage.waitForLoadState("networkidle");
+  await guestPage.getByRole("button", { name: "Accept invitation" }).click();
+  await expect(guestPage.getByRole("button", { name: `Organization: ${renamed}` })).toBeVisible();
 
   const stored = await page.evaluate(
     () => JSON.parse(sessionStorage.getItem("smoke:errors") ?? "[]") as string[],

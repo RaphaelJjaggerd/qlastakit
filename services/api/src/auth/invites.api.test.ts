@@ -53,7 +53,7 @@ async function invitationFromEmail(email: string) {
   return {
     html: found!.html,
     id: link.pathname.split("/").pop()!,
-    path: link.pathname.replace(/^\/api/, ""),
+    path: link.pathname,
     email: link.searchParams.get("email"),
   };
 }
@@ -106,7 +106,11 @@ describe("invites", () => {
     await invite(cookie, orgId, target);
     const link = await invitationFromEmail(target);
     const stranger = await signUpUser(app.baseUrl);
-    expect((await accept(stranger.cookie, link.id)).status).toBeGreaterThanOrEqual(400);
+    const refused = await accept(stranger.cookie, link.id);
+    expect(refused.status).toBe(403);
+    expect(((await refused.json()) as { code: string }).code).toBe(
+      "YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION",
+    );
     expect(await orgIds(stranger.cookie)).not.toContain(orgId);
   });
 
@@ -120,7 +124,9 @@ describe("invites", () => {
       invitationId: sent.body.id,
     });
     expect(cancel.status).toBe(200);
-    expect((await accept(guest.cookie, link.id)).status).toBeGreaterThanOrEqual(400);
+    const gone = await accept(guest.cookie, link.id);
+    expect(gone.status).toBe(400);
+    expect(((await gone.json()) as { code: string }).code).toBe("INVITATION_NOT_FOUND");
     expect(await orgIds(guest.cookie)).not.toContain(orgId);
   });
 

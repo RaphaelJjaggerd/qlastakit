@@ -56,12 +56,17 @@ export function AuthForm({
     setError(null);
     // The router's session source owns the Better Auth client, the same one sign-out uses.
     const { sessionSource } = router.options.context;
-    const callbackURL = invite
-      ? `${appConfig.emailVerifiedPath}&${new URLSearchParams({ invite, email: invitedEmail ?? "" })}`
+    const query = invite ? new URLSearchParams({ invite, email: invitedEmail ?? "" }) : null;
+    // Sign-up: the verification link returns to sign-in carrying the invite. Sign-in: Better
+    // Auth redirects the browser to this URL on success (a full reload), so it must be the
+    // accept page itself; any other target would win over the router navigation below.
+    const verifiedURL = query ? `${appConfig.emailVerifiedPath}&${query}` : undefined;
+    const acceptURL = invite
+      ? `/accept-invitation/${encodeURIComponent(invite)}?${new URLSearchParams({ email: invitedEmail ?? "" })}`
       : undefined;
     const failure = signUp
-      ? await sessionSource.signUp(field(form, "name"), email, password, callbackURL)
-      : await sessionSource.signIn(email, password, callbackURL);
+      ? await sessionSource.signUp(field(form, "name"), email, password, verifiedURL)
+      : await sessionSource.signIn(email, password, acceptURL);
     setPending(false);
     if (failure !== null) {
       setError(ERROR_KEYS[failure] ?? "auth.error.generic");

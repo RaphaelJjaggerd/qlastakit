@@ -4018,7 +4018,7 @@ Ref: supastarter (study): auth, mail, organizations.
   `beforeCreateInvitation` organization hook).
 - Done when: API tests for invite, accept (an existing user and a new one), cancel, both
   caps and the role restriction; runtime: an invite accepted through the console email.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-11-30. Built: `invite-caps.ts` (`checkInvite`), called from one
@@ -4103,6 +4103,24 @@ Ref: supastarter (study): auth, mail, organizations.
       full page reload to `/sign-in?verified=1` and a redirect to `/`, racing the router's own
       navigation. That fits the 2.4b2 checker's "note never listed, which fits a full page
       reload".
+  - 2026-11-30 retry. Fixed the [must]: with an invite, `auth-form.tsx` now passes the accept
+    page (`/accept-invitation/<id>?email=…`) as the sign-in `callbackURL`, so Better Auth's
+    redirect lands there; sign-up keeps the verified-path callback carrying the invite. Sign-in
+    without an invite is unchanged. Proved in a browser: `e2e/smoke.spec.mts` now invites a new
+    address through the API, and the guest opens the console link, sees "You are invited",
+    creates an account (address prefilled), verifies, signs in, lands on the accept page,
+    accepts and sees the org in the switcher; `pnpm smoke` passes (1 test). `verificationLink`
+    takes an optional `contains` filter to pick the invite or verify mail. Minors:
+    `invites.api.test.ts` now asserts status and code (403
+    `YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION`, 400 `INVITATION_NOT_FOUND`; both match the
+    web `ERROR_KEYS`); dropped the no-op `replace(/^\/api/, "")`. Known limit, not closed:
+    `invite-member` with `resend: true` on a pending invite skips `beforeCreateInvitation`
+    (no cap or role check) and queues no mail, since the job key `invitation:<id>` is
+    deduplicated, so a resend sends nothing; the web app has no resend control. The existing
+    user's "Sign in" path from the accept page uses the same form call, but only the new-user
+    path was run in the browser. `scripts/verify.sh` passes on the second run; the first run
+    failed once in `email.api.test.ts` ("queues one send … same key", 2 vs 1), the flaky test
+    already carded as 2.11; not touched. Stubs: none. Wishes: none.
 
 ## 2.8b Members and roles
 - Read: PRD §2.3, §3.2
