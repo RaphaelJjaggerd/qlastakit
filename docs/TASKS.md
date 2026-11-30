@@ -4018,8 +4018,8 @@ Ref: supastarter (study): auth, mail, organizations.
   `beforeCreateInvitation` organization hook).
 - Done when: API tests for invite, accept (an existing user and a new one), cancel, both
   caps and the role restriction; runtime: an invite accepted through the console email.
-- Status: done
-- Retries: 1
+- Status: todo
+- Retries: 2
 - Log:
   - 2026-11-30. Built: `invite-caps.ts` (`checkInvite`), called from one
     `organizationHooks.beforeCreateInvitation` in `auth.ts`: roles other than admin/member give 400
@@ -4121,6 +4121,52 @@ Ref: supastarter (study): auth, mail, organizations.
     path was run in the browser. `scripts/verify.sh` passes on the second run; the first run
     failed once in `email.api.test.ts` ("queues one send … same key", 2 vs 1), the flaky test
     already carded as 2.11; not touched. Stubs: none. Wishes: none.
+  - Review: returned 2026-11-30
+    - Checked: `scripts/verify.sh` failed on the first run (`email.api.test.ts` "queues one
+      send … same key", 2 vs 1) and passed on the second. `pnpm smoke --retries=0` passes
+      (1 test), but the web server log shows a client `console.error` "TypeError: Failed to
+      fetch" from `loadSession` (`access.ts`) with "The above error occurred in the
+      <MatchInnerImpl> component … CatchBoundary" and "Error in route match: __root__/".
+      Probe (`.potato/tmp/review-2.8a/r2/`, the smoke spec with the main page's full error
+      capture added to the guest page, `--repeat-each=4`): in one of the three valid runs
+      the guest's sessionStorage recorded that error on `/accept-invitation/<id>` right
+      after sign-in; neither `pageerror` nor `console` listeners saw it (the document was
+      being navigated away). The fourth run failed on my side (parallel repeats shared a
+      `stamp`), not the code.
+    - Spec:
+      - [must] The new browser step lets a real console error through, and the fix causes
+        it. `e2e/smoke.spec.mts:125` gives the guest page only `pageerror`: no `console`
+        listener and no sessionStorage init script, and `:146-149` reads only the main
+        page's sessionStorage. So the guard the spec claims at `:28` ("Any console.error or
+        uncaught page error fails the run") does not cover the invite flow, which is where
+        the error is. Cause: `auth-form.tsx:69` passes `acceptURL` as the sign-in
+        `callbackURL`, so Better Auth's redirect plugin sets `window.location.href`, and
+        `:82-84` still calls `router.navigate` to the same page. The router starts the root
+        route's session fetch and the full reload aborts it, so the root route errors into
+        its boundary. That is the class the comment at `:80-81` warns about ("the second
+        navigation then aborts that session fetch mid-flight"), and the comment at `:60-62`
+        says the reload wins, as if the race were harmless. Fix both: give the guest page
+        the same guard as the main page (`console` listener, init script, and its
+        sessionStorage in the final assertion), and keep one navigation on invite sign-in.
+        Prove it with repeated smoke runs, named in the log, that pass with the guard on.
+        Whether the user sees the error boundary flash was not checked.
+      - [minor] verify's first-run failure is a different test from 2.11's. 2.11 names
+        "retries a failed send until it goes out"; this run failed "queues one send … same
+        key", which has the same weakness (`calls` counts every job its worker runs, on a
+        queue other test files share). The log says it is "already carded as 2.11"; say
+        instead that it is the same class, and 2.11 should cover both tests. Not returned for
+        it: this diff does not touch the file, and the rerun passed.
+    - Standards:
+      - [minor] `smoke.spec.mts:6`: `verificationLink` now also finds the invite link; a
+        name like `emailLink` would say what it returns.
+      - [minor] `smoke.spec.mts:124`: the guest's browser context is never closed.
+        `smoke.spec.mts:121` hardcodes `http://localhost:3100`, repeating `WEB_PORT` from
+        `playwright.config.mts`; `baseURL` from the test info would remove the copy.
+    - Reference: supastarter is `study`; nothing copied, nothing to compare.
+    - Recurring: a smoke step that leaves out part of the console-error guard (the guard
+      exists because 2.4b2's errors came from documents being navigated away). The phase
+      gate could make the guard a fixture every page in the smoke gets, instead of
+      per-page wiring.
 
 ## 2.8b Members and roles
 - Read: PRD §2.3, §3.2
