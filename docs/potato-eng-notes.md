@@ -109,4 +109,6 @@ One entry per finding: date, what happened, suggested fix.
   to run commands from the repo root and never `cd` into a package (use `pnpm --filter` or
   a path argument instead); or the starting allow list adds `Bash(cd:*)` so a
   `cd <root> && <allowed command>` compound passes; and the loop stops with "verify could
-  not run" rather than "a card is blocked", since the card was not blocked.
+  not run" rather than "a card is blocked", since the card was not blocked. Fixed here with
+  `Bash(cd:*)` (owner's choice, 2026-11-30); the guard hook still blocks push and
+  recursive `rm`.
