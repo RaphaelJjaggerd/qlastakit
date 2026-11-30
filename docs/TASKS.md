@@ -4242,8 +4242,8 @@ Ref: supastarter (study): auth, mail, organizations.
   (admins cannot remove or demote the owner; the owner cannot remove or demote
   themselves; no one can be made owner); a removed member's next request gets the coded
   not-a-member error; runtime: an admin changes a member's role in the screen.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-11-30. Built: `member-rules.ts` (`checkRoleChange`, `checkRemoval`) wired into
     `beforeUpdateMemberRole` and `beforeRemoveMember` in `auth.ts`: refuses giving the owner role
@@ -4266,6 +4266,53 @@ Ref: supastarter (study): auth, mail, organizations.
     Not done: the web "on not_a_member set the personal org active and reload" behaviour (PRD 3.2)
     was not built or checked here; the admin-removes-owner response code was asserted only as
     "4xx with a code". Wishes: none.
+  - Review: returned 2026-11-30
+    - Checked: `scripts/verify.sh` passed on the first run. `pnpm smoke --retries=0`: run 1
+      failed at "Log out" (`smoke.spec.mts:82`), before the invite and members steps (the
+      2.4b2 cold-start failure that 2.9 owns); run 2 passed. Better Auth 1.7.28 source read:
+      `plugins/organization/routes/crud-members.mjs:169-227` (remove) and `:283-340` (update
+      role). No custom access control in `auth.ts`, so the default admin role has
+      `member: ["update", "delete"]`.
+    - Spec:
+      - [must] The runtime criterion is not met. The card says "an admin changes a member's
+        role in the screen"; `smoke.spec.mts:155-161` has the **owner** (`page`) do it, and the
+        log says so without calling it a departure. The admin's own path (the nav item and
+        `protect("org-members", ["owner", "admin"])` letting an admin's session in, then Better
+        Auth's admin permission) never runs in a browser. I did not run it either. Have a
+        signed-in admin open Members and change another member's role in the smoke, with the
+        console guard on that page.
+      - [must] The screen lets an admin demote or remove themselves, and removing yourself
+        strands you. `members-list.tsx:45` hides controls only on the owner's row, so an admin
+        sees "Make <self> a member" and "Remove <self>" on their own row. Better Auth allows
+        both (admin has `member:delete`; `crud-members.mjs:200-205` does not check for self).
+        On self-removal it then sets the session's active org to null (`:221`), and the web
+        app has no handling for `no_active_org` or `not_a_member` (grep in `apps/web/src`
+        finds neither). That is a "leaving an org" control, which PRD 2.3 lists as not in v1,
+        and it leaves the user with a broken session. Hide the controls on the signed-in
+        user's own row and cover that in a test. Whether the API should also refuse
+        self-removal or self-demotion is an open decision: log the choice either way.
+      - [minor] `members.api.test.ts:77-78`: the admin-removes-owner case asserts `>= 400` and
+        "a code is defined". Better Auth's answer is fixed: 400
+        `YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER` (`crud-members.mjs:196`). Assert
+        that. `:66` checks only 401; assert `YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER` too.
+      - [minor] `members.api.test.ts:59-60`: "lets the owner and an admin change a member's
+        role" checks only the 200 status. Read the member list back and assert the new role.
+      - [minor] The hook branches for an owner's role change and an owner's removal
+        (`member-rules.ts:18-32`) are reached by no test, because Better Auth refuses first
+        (the log says so). They are pure functions: a short unit test would keep the backstop
+        honest.
+    - Standards:
+      - [minor] `members-list.tsx:12`: the `["members"]` query key is not keyed by org, so
+        after switching orgs the screen can show the previous org's members until the refetch
+        lands. Put the active org id in the key.
+      - [minor] `members-list.tsx:81`: a failed members query renders as an empty list with
+        no message.
+    - Reference: no `Ref:` line.
+    - Recurring: (1) asserting `>= 400` instead of the real code (2.8a's first return, again
+      here). (2) The web handling of `not_a_member` (PRD 3.2: set the personal org active,
+      reload) is logged as not built for the second time (2.7 review, here), and still no
+      card's Build line owns it. The phase gate should give it a card. The self-removal
+      [must] above makes it more pressing.
 
 ## 2.9 Smoke on a production build
 - Read: PRD §6
