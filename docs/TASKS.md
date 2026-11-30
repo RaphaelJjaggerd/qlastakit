@@ -4017,9 +4017,14 @@ Ref: supastarter (study): auth, mail, organizations.
   is accepted. An invite accepts only the roles `admin` and `member` (a
   `beforeCreateInvitation` organization hook).
 - Done when: API tests for invite, accept (an existing user and a new one), cancel, both
-  caps and the role restriction; runtime: an invite accepted through the console email.
+  caps and the role restriction; runtime: an invite accepted through the console email, in
+  the smoke run: a new user opens the invite link, signs up, verifies, signs in, lands on
+  the accept page and accepts, with the full console-error guard on the guest's page (the
+  `console` listener, the init script, and its sessionStorage in the final assertion);
+  5 `pnpm smoke --retries=0` runs in a row pass and are named in the log. A run that fails
+  at a step outside the invite flow is logged with its step and belongs to 2.9, not here.
 - Status: todo
-- Retries: 2
+- Retries: 0
 - Log:
   - 2026-11-30. Built: `invite-caps.ts` (`checkInvite`), called from one
     `organizationHooks.beforeCreateInvitation` in `auth.ts`: roles other than admin/member give 400
@@ -4167,6 +4172,25 @@ Ref: supastarter (study): auth, mail, organizations.
       exists because 2.4b2's errors came from documents being navigated away). The phase
       gate could make the guard a fixture every page in the smoke gets, instead of
       per-page wiring.
+  - Hint: stop steering two navigations and keep one: Better Auth's client always sets
+    `window.location.href` to the `callbackURL` of a successful sign-in
+    (`sign-in.mjs:364-368`, `fetch-plugins.mjs:6-13`), so on an invite sign-in that reload to
+    the accept page is the navigation, and the form calls neither `router.navigate` nor
+    `invalidate` after it (the comments at `auth-form.tsx:60-62` and `:80-81` then say that).
+    Keep sending the accept page as the `callbackURL`: it is also where the fresh
+    verification link of an unverified sign-in returns to (`sign-in.mjs:345`), so dropping it
+    to keep the router navigation instead would lose the invite on that path. Wire the guard
+    once, as one helper both pages go through, rather than copying it onto the guest page,
+    and leave the sign-in without an invite alone: it has the same double navigation, but it
+    is 2.9's lead and the main page's guard passes on it today.
+  - Advised: 2026-11-30: hint, with the criterion sharpened. The card and the PRD are sound
+    and the API side passed review twice; both returns came from one path, a sign-in that
+    sends a `callbackURL` (a full reload by Better Auth) and then also navigates with the
+    router. Attempt 1 lost the race to the wrong page, attempt 2 aimed the reload at the
+    right page and kept the race. The runtime criterion did not say where or how it is
+    proved, so it now names the smoke step, the guard on the guest page and 5 runs in a row.
+    The hint comes from reading the Better Auth source the returns cite; it was not run.
+    Both returns stand; I do not disagree with either.
 
 ## 2.8b Members and roles
 - Read: PRD §2.3, §3.2
