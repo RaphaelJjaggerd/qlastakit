@@ -3969,6 +3969,15 @@ Ref: supastarter (study): auth, mail, organizations.
   `Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green`.
 - Checklist (owner, 2026-11-25): "Every test name says only what its assertions check."
   This has come up five times (1.5, 1.6, 2.4a twice, 2.4b).
+- Note (owner, 2026-11-30): a test was returned because the state it asserts already
+  existed before the step it tests: 1.5, 1.6, and 2.6a (a concurrency test that passes
+  without the lock it claims to prove). The 2.6a reviewer suggested a standard, but
+  `docs/STANDARDS.md` already has one ("A test reaches its asserted result only through the
+  path its name claims", citing 1.5 and 1.6), and it recurred anyway. So step 3 decides a
+  method change, not another line: each new test is shown red against the state before its
+  step (the code or lock it proves removed, or run on the old code) and green after, both
+  runs named in the log; and whether `/task` or `/review` carries that rule. 2.11 already
+  asks for it.
 - Note (owner, 2026-11-24): the 2.3 reviewer reported that `Retries` stayed at 0 after two
   returns. Check how `run-tasks.sh` counts retries. Found when the note was added:
   `run-tasks.sh` reads the card's `Retries:` field (`retries()`) and wakes `/advise` at 2;
