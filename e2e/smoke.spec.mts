@@ -70,7 +70,7 @@ test("signs up, signs in and creates a note", async ({ page }) => {
 
   // Sign out, then sign in with the same credentials.
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "Smoke Tester" }).click();
+  await page.getByRole("button", { name: "Smoke Tester", exact: true }).click();
   await page.getByRole("menuitem", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.waitForLoadState("networkidle");
@@ -83,6 +83,35 @@ test("signs up, signs in and creates a note", async ({ page }) => {
   await page.getByPlaceholder("New note").fill(title);
   await page.getByRole("button", { name: "Add" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: title })).toBeVisible();
+
+  // A new user starts in the personal org (named after the user), creates a second, switches
+  // back and forth, and renames the second (PRD 2.3).
+  const org = `Org ${stamp}`;
+  const renamed = `Renamed ${stamp}`;
+  await expect(page.getByRole("button", { name: "Organization: Smoke Tester" })).toBeVisible();
+  await page.getByRole("button", { name: "Organization: Smoke Tester" }).click();
+  await page.getByRole("menuitem", { name: "Create organization" }).click();
+  await expect(page).toHaveURL(/\/organizations\/new$/);
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Name").fill(org);
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("button", { name: `Organization: ${org}` })).toBeVisible();
+
+  await page.getByRole("button", { name: `Organization: ${org}` }).click();
+  await page.getByRole("menuitem", { name: "Smoke Tester" }).click();
+  await expect(page.getByRole("button", { name: "Organization: Smoke Tester" })).toBeVisible();
+  await page.getByRole("button", { name: "Organization: Smoke Tester" }).click();
+  await page.getByRole("menuitem", { name: org }).click();
+  await expect(page.getByRole("button", { name: `Organization: ${org}` })).toBeVisible();
+
+  await page.getByRole("link", { name: "Organization", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/organization$/);
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Name").fill(renamed);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await expect(page.getByRole("button", { name: `Organization: ${renamed}` })).toBeVisible();
 
   const stored = await page.evaluate(
     () => JSON.parse(sessionStorage.getItem("smoke:errors") ?? "[]") as string[],

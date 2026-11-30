@@ -3887,9 +3887,28 @@ Ref: supastarter (study): auth, mail, organizations.
   authority is "signed in").
 - Done when: an API test for the limit; runtime: a new user lands in a personal org,
   creates a second one, switches, and renames it.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-11-30. Built: `ORGANIZATION_LIMIT` env var (default 5) wired to the plugin's
+    `organizationLimit`; API test `org-limit.api.test.ts` (limit 2: the second org is made,
+    the third gets 403 `YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS`, so the
+    personal org counts). Web: the session source loads the active member's role
+    (`organization.getActiveMember`) into `authority`, so `protect(key, [roles])` now works
+    (test `session-roles.test.ts`: role loaded, no lookup without an active org, empty on a
+    failed lookup); `SessionSource` gained `organizations`, `createOrganization`,
+    `setActiveOrganization`, `renameOrganization` over Better Auth's client; org switcher in
+    the rail header; `/organizations/new` and `/settings/organization` (owner and admin only,
+    plus a nav item with the same authority). Smoke run (`pnpm smoke`) extended: new user in
+    the personal org, creates a second, switches both ways, renames; it passed, with no
+    console errors. `scripts/verify.sh` passes. Ref supastarter (study): nothing copied; the
+    vet report has no detail on these pages. Open decisions taken: the slug is the name's
+    slug plus a random suffix, generated in the web client (no slug in URLs); the rename
+    form is gated by route authority only, and the API-side owner/admin check is Better
+    Auth's own (not tested here). `nav-panel.i18n.test.tsx` mocks the switcher, since it
+    renders the nav without a router. Library calls: checked against installed
+    better-auth sources and the passing tests, not the docs pages. Stubs: none. Wishes:
+    none. Note: the rename route's server-side refusal of a plain member was not tested.
 
 ## 2.7 Org scoping
 - Read: PRD §2.3, §3.1

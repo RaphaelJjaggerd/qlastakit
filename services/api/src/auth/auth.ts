@@ -134,6 +134,8 @@ export function createAuth(
       organization({
         // v1 has no delete-org screen and no way to lose a personal org (PRD 2.3).
         disableOrganizationDeletion: true,
+        // Counts every membership, personal org and joined orgs included (PRD 2.3).
+        organizationLimit: env.ORGANIZATION_LIMIT,
         schema: {
           organization: {
             additionalFields: {

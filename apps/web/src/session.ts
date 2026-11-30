@@ -11,6 +11,11 @@ export interface Session {
   authority: Role[];
 }
 
+export interface OrgSummary {
+  id: string;
+  name: string;
+}
+
 export interface SessionSource {
   get(): Promise<Session | null>;
   signOut(): Promise<void>;
@@ -21,6 +26,24 @@ export interface SessionSource {
   requestPasswordReset(email: string): Promise<string | null>;
   /** Sets the new password with the token from the emailed link. */
   resetPassword(token: string, newPassword: string): Promise<string | null>;
+  /** The user's orgs and the active one (null when the session has none). */
+  organizations(): Promise<{ orgs: OrgSummary[]; activeId: string | null }>;
+  /** Creates an org and makes it active. Resolves to the error code, null on success. */
+  createOrganization(name: string): Promise<string | null>;
+  setActiveOrganization(organizationId: string): Promise<string | null>;
+  renameOrganization(organizationId: string, name: string): Promise<string | null>;
+}
+
+// Better Auth wants a slug; v1 has none in URLs (PRD 3.2), so it is the name's slug plus a
+// random suffix that keeps same-name orgs apart.
+function slugFor(name: string): string {
+  const base = name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `${base || "org"}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
 // On the server the before-load check has no browser cookie of its own: forward the one on
@@ -35,9 +58,17 @@ function forwardedHeaders(): Record<string, string> {
   return cookie ? { cookie } : {};
 }
 
+const allRoles: readonly string[] = ["owner", "admin", "member"];
+
+// Better Auth stores a member's role as a string, comma-separated when there are several.
+function roles(role: unknown): Role[] {
+  if (typeof role !== "string") return [];
+  return role.split(",").filter((r): r is Role => allRoles.includes(r));
+}
+
 /**
- * Reads the session from Better Auth. Roles come from org membership (2.6b), so until then a
- * signed-in user has no roles: they pass any route with empty authority and none that names one.
+ * Reads the session from Better Auth. The authority is the active member's org role (PRD 2.3),
+ * so a route that names roles passes only for them.
  */
 export function createAuthSession(client: WebAuthClient): SessionSource {
   return {
@@ -46,7 +77,17 @@ export function createAuthSession(client: WebAuthClient): SessionSource {
         fetchOptions: { headers: forwardedHeaders() },
       });
       if (!data) return null;
-      return { user: { name: data.user.name, email: data.user.email }, authority: [] };
+      // The active member's role comes with the session (PRD 3.3). No active org, or a
+      // refused call (a removed member), leaves no roles.
+      const active = data.session.activeOrganizationId
+        ? await client.organization.getActiveMember({
+            fetchOptions: { headers: forwardedHeaders() },
+          })
+        : null;
+      return {
+        user: { name: data.user.name, email: data.user.email },
+        authority: roles(active?.data?.role),
+      };
     },
     signOut: async () => {
       await client.signOut();
@@ -79,6 +120,25 @@ export function createAuthSession(client: WebAuthClient): SessionSource {
     },
     resetPassword: async (token, newPassword) => {
       const { error } = await client.resetPassword({ token, newPassword });
+      return error ? (error.code ?? "") : null;
+    },
+    organizations: async () => {
+      const [list, current] = await Promise.all([client.organization.list(), client.getSession()]);
+      return {
+        orgs: (list.data ?? []).map((o) => ({ id: o.id, name: o.name })),
+        activeId: current.data?.session.activeOrganizationId ?? null,
+      };
+    },
+    createOrganization: async (name) => {
+      const { error } = await client.organization.create({ name, slug: slugFor(name) });
+      return error ? (error.code ?? "") : null;
+    },
+    setActiveOrganization: async (organizationId) => {
+      const { error } = await client.organization.setActive({ organizationId });
+      return error ? (error.code ?? "") : null;
+    },
+    renameOrganization: async (organizationId, name) => {
+      const { error } = await client.organization.update({ organizationId, data: { name } });
       return error ? (error.code ?? "") : null;
     },
   };

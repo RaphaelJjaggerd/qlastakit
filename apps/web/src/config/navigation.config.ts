@@ -29,6 +29,15 @@ export const navigationConfig: NavNode[] = [
     authority: [],
     subMenu: [],
   },
+  {
+    key: "org-general",
+    path: "/settings/organization",
+    titleKey: "nav.orgGeneral",
+    icon: "organization",
+    type: "item",
+    authority: ["owner", "admin"],
+    subMenu: [],
+  },
 ];
 
 /** The top-level node that is, or contains, the item with this key. */
