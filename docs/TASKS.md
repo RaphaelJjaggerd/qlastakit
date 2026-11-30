@@ -3909,6 +3909,53 @@ Ref: supastarter (study): auth, mail, organizations.
     renders the nav without a router. Library calls: checked against installed
     better-auth sources and the passing tests, not the docs pages. Stubs: none. Wishes:
     none. Note: the rename route's server-side refusal of a plain member was not tested.
+  - Review: approved 2026-11-30. `scripts/verify.sh` passes (typecheck, lint, every check,
+    tests, contract). Runtime: `pnpm smoke` was run by the reviewer and passed (7.9s, no
+    console errors). It signs up a new user, sees the switcher on the personal org, creates a
+    second org, lands on `/` in it, switches both ways, and renames the second org through
+    `/settings/organization`. The switcher label is re-read from the server after each step.
+    Done-when met: `org-limit.api.test.ts` sets the limit to 2 and shows that the personal
+    org counts (the second org is 200, the third is 403 with the plugin's code). The test
+    would fail at the default of 5. Roles reach route authority through Better Auth's client
+    in the before-load step (`session.ts:80-89`). Org actions go through Better Auth's client
+    (§3.3), and no slug appears in any URL (§3.2). No locked decision was worked around.
+    - Spec:
+      - [minor] Log, "empty on a failed lookup": `session-roles.test.ts:58-60` answers the
+        member lookup with a 200 and a `null` body. It never sends a refused call, so the
+        test does not prove the removed-member branch named at `session.ts:80-81`. Add a case
+        where the fake answers `get-active-member` with an error status, or reword the log.
+      - [minor] `session-roles.test.ts:42`: the fake returns the member for any URL except
+        `get-session`. "is the active member's role" would still pass if `get()` called some
+        other endpoint. Also assert that a call went to `get-active-member`.
+      - [minor] Nothing shows that a member is denied the org general page or its nav item
+        (the log says so for the API side). The parts are covered separately:
+        `shell.test.tsx:59` covers denial with a role list and `session-roles.test.ts` covers
+        role loading. 2.8b, which first makes real members, should add the member-refused
+        API test.
+      - [minor] `ORGANIZATION_LIMIT` is not in `.env.example`, but every other tunable cap
+        (`AUTH_EMAIL_*`) is. A deployer would not find it there. 4.1a could pick this up.
+    - Standards:
+      - [minor] `apps/web/src/shell/shell.test.tsx:3` ("since no real route needs an
+        authority yet") and `:30` ("Real sessions carry no roles until 2.6b") are false after
+        this card: `/settings/organization` names roles, and sessions carry the member's
+        role. The standard is "a comment or test header claims only what the code does".
+        Update both comments, and make the `member` fixture carry `["member"]`, which is what
+        a real member's session now has.
+      - [minor] Possible duplicated code: `session.ts` `slugFor` repeats the
+        normalize/strip/dash chain of `services/api/src/auth/personal-org.ts:10-19`. The two
+        copies already differ: the server cuts the slug to 40 characters, the web does not,
+        so a 100-character name gives a slug of about 109 characters. Slug policy now lives
+        in two places. One option is to generate the slug on the server in Better Auth's
+        `organizationHooks.beforeCreateOrganization` and send a placeholder from the client.
+        Another is to apply the same cut in both places.
+      - [minor] `e2e/smoke.spec.mts:73`: `exact: true` was added because the switcher's
+        label now contains the user's name. The change is needed but is not in the log.
+    - Reference (supastarter, study mode): nothing was copied. The switcher idea was used.
+      [minor] The vet report's Adaptation section, PRD §3.5, and PRD §3.4 ("Check current
+      TanStack Router docs for static data and before-load") ask the log to cite current
+      docs. The log says honestly that it checked only the installed sources and tests.
+      Recurrence: this was a [must] in 2.4a and a [minor] in 2.4c, 2.6a and now 2.6b. 2.G
+      should settle it.
 
 ## 2.7 Org scoping
 - Read: PRD §2.3, §3.1
