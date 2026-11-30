@@ -4018,8 +4018,8 @@ Ref: supastarter (study): auth, mail, organizations.
   `beforeCreateInvitation` organization hook).
 - Done when: API tests for invite, accept (an existing user and a new one), cancel, both
   caps and the role restriction; runtime: an invite accepted through the console email.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-11-30. Built: `invite-caps.ts` (`checkInvite`), called from one
     `organizationHooks.beforeCreateInvitation` in `auth.ts`: roles other than admin/member give 400
@@ -4050,6 +4050,59 @@ Ref: supastarter (study): auth, mail, organizations.
     the console email); the cap check and the insert are not one step, so parallel invites can
     pass a cap by a request or two (the same limit is noted in the file); the new-user path was
     tested through the API calls the form makes, not through the form.
+  - Review: returned 2026-11-30
+    - Checked: `scripts/verify.sh` passes (all checks, tests, contract up to date). Runtime,
+      in a browser (throwaway Playwright probe in `.potato/tmp/review-2.8a/`, the smoke
+      config's servers on 3100/8799, `--retries=0`): an owner invites a new address through
+      the API; the guest opens the link from the console email, sees "You are invited",
+      follows "Create account" (address prefilled), signs up, opens the verification link
+      and lands on `/sign-in?verified=1&invite=…&email=…` with the address prefilled, signs
+      in, and **lands on `/`, not the accept page** (two runs, same result). Reopening the
+      email link while signed in shows the accept page, "Accept invitation" works, the org
+      shows in the switcher, no console errors. Better Auth source read:
+      `api/routes/sign-in.mjs:364-368`, `client/fetch-plugins.mjs:6-13`,
+      `plugins/organization/routes/crud-invites.mjs:131-240`.
+    - Spec:
+      - [must] The runtime criterion fails: after sign-in from an invite link the user is not
+        taken to accept the invite (card: "the invite link leads to sign in or sign up … then
+        the invite is accepted"). Cause: `auth-form.tsx:59-64` passes a `callbackURL` to
+        `signIn`, and on success Better Auth answers `redirect: true, url: callbackURL`
+        (`sign-in.mjs:366-368`), so its client redirect plugin sets
+        `window.location.href = callbackURL` (`fetch-plugins.mjs:10`). That full reload goes
+        to `/sign-in?verified=1&invite=…`, whose guest guard (`sign-in.tsx:13-15`) sends the
+        now signed-in user to `/`; the `router.navigate` to `/accept-invitation/$id`
+        (`auth-form.tsx:77-79`) loses. The same happens from the signed-out accept page's
+        "Sign in" link for an existing user (same form, same call). The fix must be proved in
+        a browser, not with API calls that stand in for the form: the log says the pages were
+        never run, yet the card was closed done with a runtime criterion open. Never close a
+        card whose runtime criterion was not run; set it `blocked` or leave it open and say so.
+      - [minor] `invites.api.test.ts:600` and `:614` assert `>= 400`; assert the code
+        (`YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION`, `INVITATION_NOT_FOUND` or whatever
+        Better Auth really returns) so a 500 does not pass, and so the web page's `ERROR_KEYS`
+        mapping (`accept-invitation.tsx:117-122`) is checked against real codes.
+      - [minor] Not logged: `invite-member` with `resend: true` on a pending invite
+        (`crud-invites.mjs:139-165`) skips `beforeCreateInvitation` and inserts no row, so
+        neither cap nor the role check runs on it. Today no extra mail goes out only because
+        the job id comes from `invitation:<id>` and pg-boss keeps the earlier job, so a
+        resend queues nothing (and so "resend" silently sends nothing). Log it as a known
+        limit, or close it (refuse `resend` in a before-hook on that path).
+    - Standards:
+      - [minor] `invites.api.test.ts:547`: `link.pathname.replace(/^\/api/, "")` strips a
+        prefix the link never has (`BETTER_AUTH_URL` is the web origin), so the `path`
+        assertion at `:569` reads as if the link went through `/api`. Drop the replace.
+      - [minor] "A control that exists to do something has a test that uses it": the accept
+        page's button and the invite-carrying sign-in/sign-up forms have no test. A browser
+        step in `e2e/smoke.spec.mts` (invite, open the console link, sign up, verify, sign in,
+        accept) would have caught the [must] above and keeps it caught.
+    - Reference: supastarter is `study`; nothing copied, nothing to compare.
+    - Recurring: a card closed done with its runtime criterion not run (here the log says so
+      itself). The phase gate should decide whether `/task` may set `done` with a runtime
+      criterion in "Not done".
+    - Lead for 2.9, not a finding here: every successful sign-in passes a `callbackURL`
+      (`session.ts:102`, default `appConfig.emailVerifiedPath`), so every sign-in ends in a
+      full page reload to `/sign-in?verified=1` and a redirect to `/`, racing the router's own
+      navigation. That fits the 2.4b2 checker's "note never listed, which fits a full page
+      reload".
 
 ## 2.8b Members and roles
 - Read: PRD §2.3, §3.2
