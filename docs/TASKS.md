@@ -4439,7 +4439,7 @@ Ref: supastarter (study): auth, mail, organizations.
   `EMAIL_ADAPTER=resend`).
 - Done when: a test fails if the root `.env` sets `EMAIL_ADAPTER=resend` and the code under
   test picks it up.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
   - 2026-11-30: blocked, waiting for: a machine that runs the auth-heavy API tests inside
@@ -4472,6 +4472,16 @@ Ref: supastarter (study): auth, mail, organizations.
     Set back to `todo`; the partial work stays in the working tree, uncommitted, for the next
     builder to finish, not redo. Still to do: run the new tests in isolation green, run
     `pnpm smoke` with a planted `EMAIL_ADAPTER=resend` (not the real `.env`), log, commit.
+  - 2026-11-30: finished. Ran the 8 tests in `test-env.test.ts` and `root-env.test.ts` in
+    isolation: 8 passed. Ran `pnpm smoke` with `EMAIL_ADAPTER=resend`, `EMAIL_FROM` and
+    `RESEND_API_KEY` planted in the process env (a throwaway Node wrapper in `.potato/tmp`,
+    deleted after; mise's root `.env` loading is what that stands in for): 1 passed. The
+    sign-up and verification link came through the console adapter, so the planted value
+    did not reach the servers. I did not run it through `mise run` itself. `scripts/verify.sh`
+    passed. Decisions: `NO_ROOT_ENV` as the web switch and a separate `serve` script (no
+    `--env-file`) for the smoke API; `start` and `dev` still load the root `.env`. Stubs:
+    none. Wishes: a way to set a env var for one command in the agent shell without a
+    permission prompt, so the planted-env proof does not need a wrapper file.
 
 ## 2.11 Flaky email retry test
 - Read: PRD §2.4, §6

@@ -1,12 +1,14 @@
 import { resolve } from "node:path";
 import { defineConfig } from "@playwright/test";
-import { testUrl } from "./services/api/test/urls.ts";
+import { testEnv, testUrl } from "./services/api/test/urls.ts";
 
 // The smoke test starts the API and the built web app (`vite build`, then `vite preview`,
 // so the preview proxy applies) itself on their own ports, against the test database. The only pre-step,
 // creating and migrating that database, is e2e/global-setup.mts.
-// The servers boot from .env.example alone (PRD 2.2); real env vars already set still win.
-process.loadEnvFile(".env.example");
+// The servers boot from .env.example alone (PRD 2.2). Its values override what the shell
+// holds (mise loads the root .env into it), except the database choice; and the servers
+// never read the root .env file themselves (`serve`, NO_ROOT_ENV). Card 2.10.
+Object.assign(process.env, testEnv());
 
 // Where the API's console email adapter saves mail; the smoke test reads the verification
 // link from it. Set here so the API server and the test agree on one absolute path.
@@ -24,16 +26,13 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${WEB_PORT}` },
   webServer: [
     {
-      command: "pnpm --filter @qlastakit/api start",
+      command: "pnpm --filter @qlastakit/api serve",
       url: `${apiUrl}/health`,
       // The browser's origin is the web server, so Better Auth must trust it.
       env: {
         API_PORT,
         DATABASE_URL: testUrl,
         BETTER_AUTH_URL: `http://localhost:${WEB_PORT}`,
-        // Pinned, not inherited: the API also reads the developer's root .env, which may
-        // select a real email provider. The smoke run must never send real mail.
-        EMAIL_ADAPTER: "console",
         EMAIL_CONSOLE_DIR: process.env.EMAIL_CONSOLE_DIR!,
       },
       reuseExistingServer: false,
@@ -43,7 +42,7 @@ export default defineConfig({
       // The production build, served by `vite preview`; not the dev server.
       command: `pnpm --filter @qlastakit/web exec vite build && pnpm --filter @qlastakit/web exec vite preview --port ${WEB_PORT} --strictPort`,
       url: `http://localhost:${WEB_PORT}`,
-      env: { API_PORT, API_INTERNAL_URL: apiUrl },
+      env: { API_PORT, API_INTERNAL_URL: apiUrl, NO_ROOT_ENV: "1" },
       reuseExistingServer: false,
       timeout: 180_000,
     },

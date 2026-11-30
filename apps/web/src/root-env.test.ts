@@ -43,4 +43,16 @@ describe("web server-side API base URL from the root env file", () => {
     loadRootEnv(mode);
     expect(process.env.API_INTERNAL_URL).toBe("http://real.example/api");
   });
+
+  it("reads nothing from the root file when NO_ROOT_ENV is set", () => {
+    writeFileSync(file, "API_INTERNAL_URL=http://root-file.example/api\nROOT_ENV_TEST_KEY=x\n");
+    process.env.NO_ROOT_ENV = "1";
+    try {
+      const env = loadRootEnv(mode);
+      expect(process.env.API_INTERNAL_URL).toBeUndefined();
+      expect(env.ROOT_ENV_TEST_KEY).toBeUndefined();
+    } finally {
+      delete process.env.NO_ROOT_ENV;
+    }
+  });
 });
