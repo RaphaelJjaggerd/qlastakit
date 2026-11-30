@@ -4242,9 +4242,30 @@ Ref: supastarter (study): auth, mail, organizations.
   (admins cannot remove or demote the owner; the owner cannot remove or demote
   themselves; no one can be made owner); a removed member's next request gets the coded
   not-a-member error; runtime: an admin changes a member's role in the screen.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-11-30. Built: `member-rules.ts` (`checkRoleChange`, `checkRemoval`) wired into
+    `beforeUpdateMemberRole` and `beforeRemoveMember` in `auth.ts`: refuses giving the owner role
+    to anyone and changing or removing an owner's membership (400 `owner_role_fixed`). Better Auth's
+    own checks run first and already cover most cases (member cannot change roles or remove: 403 /
+    401; admin cannot touch the owner: 403 `YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER`; the owner
+    demoting or removing themselves: 400 `YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER` /
+    `..._AS_THE_ONLY_OWNER`), so the hooks are the backstop, and the only path that reaches them
+    in the tests is "make someone owner". Web: route `/settings/members` (owner and admin), nav item
+    "Members", `features/orgs/members-list.tsx` (role, make admin/member, remove; no controls on the
+    owner's row), `SessionSource.members/updateMemberRole/removeMember`. Tests
+    (`members.api.test.ts`, 6): owner and admin change a role; a member cannot change or remove;
+    admin cannot demote or remove the owner; owner cannot demote or remove themselves; owner role
+    refused; admin removes a member and that member's next `/notes` request gets `not_a_member`.
+    Runtime: `e2e/smoke.spec.mts` has the owner open Members and make the invited guest an admin
+    (row shows Member, then Admin); `pnpm smoke --retries=0` passed once, console guard on both
+    pages. `scripts/verify.sh` passed on the first run. Open decisions taken: buttons "Make X an
+    admin/member" instead of a role select; removal has no confirm step; the "owner role" error
+    from the hook has a message key, other API codes show the generic error. Stubs: none.
+    Not done: the web "on not_a_member set the personal org active and reload" behaviour (PRD 3.2)
+    was not built or checked here; the admin-removes-owner response code was asserted only as
+    "4xx with a code". Wishes: none.
 
 ## 2.9 Smoke on a production build
 - Read: PRD §6

@@ -11,6 +11,7 @@ import type { Env } from "../env";
 import { getDb } from "../db";
 import { clientIp, EMAIL_PATHS, ipCapReached, reserveSend, type EmailKind } from "./email-caps";
 import { checkInvite } from "./invite-caps";
+import { checkRemoval, checkRoleChange } from "./member-rules";
 import { ensurePersonalOrg, personalOrgForSession } from "./personal-org";
 
 // Where the verification link lands after Better Auth has checked the token (a web route).
@@ -160,6 +161,12 @@ export function createAuth(
         organizationHooks: {
           beforeCreateInvitation: async ({ invitation }) => {
             await checkInvite(db, env, invitation);
+          },
+          beforeUpdateMemberRole: async ({ member, newRole }) => {
+            checkRoleChange(member, newRole);
+          },
+          beforeRemoveMember: async ({ member }) => {
+            checkRemoval(member);
           },
         },
         schema: {

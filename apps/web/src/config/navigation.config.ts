@@ -38,6 +38,15 @@ export const navigationConfig: NavNode[] = [
     authority: ["owner", "admin"],
     subMenu: [],
   },
+  {
+    key: "org-members",
+    path: "/settings/members",
+    titleKey: "nav.orgMembers",
+    icon: "members",
+    type: "item",
+    authority: ["owner", "admin"],
+    subMenu: [],
+  },
 ];
 
 /** The top-level node that is, or contains, the item with this key. */

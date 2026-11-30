@@ -17,6 +17,7 @@ import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as AcceptInvitationIdRouteImport } from './routes/accept-invitation.$id'
 import { Route as DevComponentsRouteImport } from './routes/dev.components'
 import { Route as OrganizationsNewRouteImport } from './routes/organizations.new'
+import { Route as SettingsMembersRouteImport } from './routes/settings.members'
 import { Route as SettingsOrganizationRouteImport } from './routes/settings.organization'
 
 const IndexRoute = IndexRouteImport.update({
@@ -59,6 +60,11 @@ const OrganizationsNewRoute = OrganizationsNewRouteImport.update({
   path: '/organizations/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsMembersRoute = SettingsMembersRouteImport.update({
+  id: '/settings/members',
+  path: '/settings/members',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsOrganizationRoute = SettingsOrganizationRouteImport.update({
   id: '/settings/organization',
   path: '/settings/organization',
@@ -74,6 +80,7 @@ export interface FileRoutesByFullPath {
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
   '/dev/components': typeof DevComponentsRoute
   '/organizations/new': typeof OrganizationsNewRoute
+  '/settings/members': typeof SettingsMembersRoute
   '/settings/organization': typeof SettingsOrganizationRoute
 }
 export interface FileRoutesByTo {
@@ -85,6 +92,7 @@ export interface FileRoutesByTo {
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
   '/dev/components': typeof DevComponentsRoute
   '/organizations/new': typeof OrganizationsNewRoute
+  '/settings/members': typeof SettingsMembersRoute
   '/settings/organization': typeof SettingsOrganizationRoute
 }
 export interface FileRoutesById {
@@ -97,6 +105,7 @@ export interface FileRoutesById {
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
   '/dev/components': typeof DevComponentsRoute
   '/organizations/new': typeof OrganizationsNewRoute
+  '/settings/members': typeof SettingsMembersRoute
   '/settings/organization': typeof SettingsOrganizationRoute
 }
 export interface FileRouteTypes {
@@ -110,6 +119,7 @@ export interface FileRouteTypes {
     | '/accept-invitation/$id'
     | '/dev/components'
     | '/organizations/new'
+    | '/settings/members'
     | '/settings/organization'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -121,6 +131,7 @@ export interface FileRouteTypes {
     | '/accept-invitation/$id'
     | '/dev/components'
     | '/organizations/new'
+    | '/settings/members'
     | '/settings/organization'
   id:
     | '__root__'
@@ -132,6 +143,7 @@ export interface FileRouteTypes {
     | '/accept-invitation/$id'
     | '/dev/components'
     | '/organizations/new'
+    | '/settings/members'
     | '/settings/organization'
   fileRoutesById: FileRoutesById
 }
@@ -144,6 +156,7 @@ export interface RootRouteChildren {
   AcceptInvitationIdRoute: typeof AcceptInvitationIdRoute
   DevComponentsRoute: typeof DevComponentsRoute
   OrganizationsNewRoute: typeof OrganizationsNewRoute
+  SettingsMembersRoute: typeof SettingsMembersRoute
   SettingsOrganizationRoute: typeof SettingsOrganizationRoute
 }
 
@@ -205,6 +218,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/members': {
+      id: '/settings/members'
+      path: '/settings/members'
+      fullPath: '/settings/members'
+      preLoaderRoute: typeof SettingsMembersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/organization': {
       id: '/settings/organization'
       path: '/settings/organization'
@@ -224,6 +244,7 @@ const rootRouteChildren: RootRouteChildren = {
   AcceptInvitationIdRoute: AcceptInvitationIdRoute,
   DevComponentsRoute: DevComponentsRoute,
   OrganizationsNewRoute: OrganizationsNewRoute,
+  SettingsMembersRoute: SettingsMembersRoute,
   SettingsOrganizationRoute: SettingsOrganizationRoute,
 }
 export const routeTree = rootRouteImport

@@ -29,7 +29,7 @@ import { NavIcon } from "./nav-icons";
 import { NavUser } from "./nav-user";
 
 // Config paths are plain strings, the router's `to` is a union of real routes.
-type To = "/" | "/settings/organization";
+type To = "/" | "/settings/organization" | "/settings/members";
 
 /** The stacked-side nav: a dark icon rail, plus a secondary panel for `collapse` nodes. */
 export function StackedSideNav({

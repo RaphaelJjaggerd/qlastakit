@@ -39,6 +39,18 @@ export interface SessionSource {
   createOrganization(name: string): Promise<string | null>;
   setActiveOrganization(organizationId: string): Promise<string | null>;
   renameOrganization(organizationId: string, name: string): Promise<string | null>;
+  /** The active org's members. */
+  members(): Promise<MemberSummary[]>;
+  /** Resolves to the error code, null on success. */
+  updateMemberRole(memberId: string, role: "admin" | "member"): Promise<string | null>;
+  removeMember(memberId: string): Promise<string | null>;
+}
+
+export interface MemberSummary {
+  id: string;
+  name: string;
+  email: string;
+  roles: Role[];
 }
 
 // Better Auth wants a slug; v1 has none in URLs (PRD 3.2), so it is the name's slug plus a
@@ -141,6 +153,23 @@ export function createAuthSession(client: WebAuthClient): SessionSource {
     },
     renameOrganization: async (organizationId, name) => {
       const { error } = await client.organization.update({ organizationId, data: { name } });
+      return error ? (error.code ?? "") : null;
+    },
+    members: async () => {
+      const { data } = await client.organization.listMembers();
+      return (data?.members ?? []).map((m) => ({
+        id: m.id,
+        name: m.user.name,
+        email: m.user.email,
+        roles: roles(m.role),
+      }));
+    },
+    updateMemberRole: async (memberId, role) => {
+      const { error } = await client.organization.updateMemberRole({ memberId, role });
+      return error ? (error.code ?? "") : null;
+    },
+    removeMember: async (memberId) => {
+      const { error } = await client.organization.removeMember({ memberIdOrEmail: memberId });
       return error ? (error.code ?? "") : null;
     },
   };

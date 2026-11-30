@@ -152,6 +152,14 @@ test("signs up, signs in and creates a note", async ({ page, browser, baseURL })
   await guestPage.getByRole("button", { name: "Accept invitation" }).click();
   await expect(guestPage.getByRole("button", { name: `Organization: ${renamed}` })).toBeVisible();
 
+  // The owner opens the members screen and makes the guest an admin (PRD 2.3).
+  await page.getByRole("link", { name: "Members", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/members$/);
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByTestId(`role-${guest}`)).toHaveText("Member");
+  await page.getByRole("button", { name: "Make Guest Tester an admin" }).click();
+  await expect(page.getByTestId(`role-${guest}`)).toHaveText("Admin");
+
   const errors = [...consoleErrors, ...(await stored(page)), ...(await stored(guestPage))];
   await guestContext.close();
   expect(errors).toEqual([]);
