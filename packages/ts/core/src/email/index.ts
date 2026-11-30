@@ -7,6 +7,7 @@
 export type EmailTemplates = {
   "verify-email": { url: string };
   "reset-password": { url: string };
+  invitation: { url: string; organizationName: string; inviterName: string };
 };
 
 export type EmailTemplateName = keyof EmailTemplates;

@@ -40,6 +40,9 @@ const schema = z.object({
   AUTH_EMAIL_IP_MAX: z.coerce.number().int().min(1).default(10),
   // Most orgs one user can belong to, personal org and joined orgs included (PRD 2.3).
   ORGANIZATION_LIMIT: z.coerce.number().int().min(1).default(5),
+  // Invite caps (PRD 2.3): per recipient address per hour, and per org per day.
+  INVITE_ADDRESS_HOUR_MAX: z.coerce.number().int().min(1).default(3),
+  INVITE_ORG_DAY_MAX: z.coerce.number().int().min(1).default(20),
   // Email (PRD 2.4): `console` prints a line and saves the HTML; `resend` sends for real.
   EMAIL_ADAPTER: z.enum(["console", "resend"]).default("console"),
   // Where the console adapter saves emails (gitignored). Relative to the API's cwd.

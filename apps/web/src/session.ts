@@ -20,8 +20,15 @@ export interface SessionSource {
   get(): Promise<Session | null>;
   signOut(): Promise<void>;
   /** Resolve to Better Auth's error code on failure (`""` when it sent none), null on success. */
-  signIn(email: string, password: string): Promise<string | null>;
-  signUp(name: string, email: string, password: string): Promise<string | null>;
+  signIn(email: string, password: string, callbackURL?: string): Promise<string | null>;
+  signUp(
+    name: string,
+    email: string,
+    password: string,
+    callbackURL?: string,
+  ): Promise<string | null>;
+  /** Accepts an invitation for the signed-in user. Resolves to the error code, null on success. */
+  acceptInvitation(invitationId: string): Promise<string | null>;
   /** Asks for a reset email. The API answers the same for any address, so success says nothing about it. */
   requestPasswordReset(email: string): Promise<string | null>;
   /** Sets the new password with the token from the emailed link. */
@@ -92,23 +99,18 @@ export function createAuthSession(client: WebAuthClient): SessionSource {
     signOut: async () => {
       await client.signOut();
     },
-    signIn: async (email, password) => {
+    signIn: async (email, password, callbackURL = appConfig.emailVerifiedPath) => {
       // The callback is for the fresh link an unverified attempt sends.
-      const { error } = await client.signIn.email({
-        email,
-        password,
-        callbackURL: appConfig.emailVerifiedPath,
-      });
+      const { error } = await client.signIn.email({ email, password, callbackURL });
       return error ? (error.code ?? "") : null;
     },
-    signUp: async (name, email, password) => {
+    signUp: async (name, email, password, callbackURL = appConfig.emailVerifiedPath) => {
       // No session comes back: the address must be verified first (PRD 2.3).
-      const { error } = await client.signUp.email({
-        name,
-        email,
-        password,
-        callbackURL: appConfig.emailVerifiedPath,
-      });
+      const { error } = await client.signUp.email({ name, email, password, callbackURL });
+      return error ? (error.code ?? "") : null;
+    },
+    acceptInvitation: async (invitationId) => {
+      const { error } = await client.organization.acceptInvitation({ invitationId });
       return error ? (error.code ?? "") : null;
     },
     requestPasswordReset: async (email) => {

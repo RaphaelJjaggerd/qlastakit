@@ -87,3 +87,21 @@ export async function signUpUser(baseUrl: string, email = `${randomUUID()}@examp
   if (!response.ok) throw new Error(`sign-in failed: ${response.status} ${await response.text()}`);
   return { cookie, email, password: PASSWORD };
 }
+
+// A POST with the session cookie and a same-origin header, as the browser sends it.
+export function postAuthed(baseUrl: string, cookie: string, path: string, body: unknown) {
+  return fetch(`${baseUrl}${path}`, {
+    method: "POST",
+    headers: { cookie, "content-type": "application/json", origin: new URL(baseUrl).origin },
+    body: JSON.stringify(body),
+  });
+}
+
+// Creates an org (not made active) and returns the response status and body.
+export async function createOrg(baseUrl: string, cookie: string, name: string) {
+  const res = await postAuthed(baseUrl, cookie, "/auth/organization/create", {
+    name,
+    slug: `${name}-${Math.random().toString(16).slice(2, 10)}`,
+  });
+  return { status: res.status, body: (await res.json()) as { id?: string; code?: string } };
+}

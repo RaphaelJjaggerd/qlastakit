@@ -19,16 +19,19 @@ export const Route = createFileRoute("/sign-in")({
   // `?reset=1` is the redirect after a password reset.
   validateSearch: (
     search: Record<string, unknown>,
-  ): { verified?: 1; reset?: 1; error?: string } => ({
+  ): { verified?: 1; reset?: 1; error?: string; invite?: string; email?: string } => ({
     ...(String(search.verified) === "1" && { verified: 1 as const }),
     ...(String(search.reset) === "1" && { reset: 1 as const }),
     ...(typeof search.error === "string" && { error: search.error }),
+    // An invitation the user is on the way to accept (PRD 2.3), and its address.
+    ...(typeof search.invite === "string" && search.invite && { invite: search.invite }),
+    ...(typeof search.email === "string" && search.email && { email: search.email }),
   }),
   component: SignIn,
 });
 
 function SignIn() {
-  const { verified, reset, error } = Route.useSearch();
+  const { verified, reset, error, invite, email } = Route.useSearch();
   const notice = error
     ? "linkInvalid"
     : verified
@@ -36,5 +39,5 @@ function SignIn() {
       : reset
         ? "passwordReset"
         : undefined;
-  return <AuthForm mode="sign-in" notice={notice} />;
+  return <AuthForm mode="sign-in" notice={notice} invite={invite} email={email} />;
 }

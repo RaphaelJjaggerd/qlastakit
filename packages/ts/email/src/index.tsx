@@ -50,7 +50,26 @@ function ResetPassword({ url }: EmailTemplates["reset-password"]) {
   );
 }
 
+function Invitation({ url, organizationName, inviterName }: EmailTemplates["invitation"]) {
+  return (
+    <Html>
+      <Preview>{`Join ${organizationName}`}</Preview>
+      <Body>
+        <Container>
+          <Text>{`${inviterName} invited you to join ${organizationName}.`}</Text>
+          <Button href={url}>Accept invitation</Button>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
 const templates: { [T in EmailTemplateName]: Template<T> } = {
+  invitation: (data) => ({
+    subject: `Join ${data.organizationName}`,
+    element: <Invitation {...data} />,
+    links: [data.url],
+  }),
   "reset-password": (data) => ({
     subject: "Reset your password",
     element: <ResetPassword {...data} />,

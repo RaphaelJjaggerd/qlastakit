@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm";
 import type { Env } from "../env";
 import { getDb } from "../db";
 import { clientIp, EMAIL_PATHS, ipCapReached, reserveSend, type EmailKind } from "./email-caps";
+import { checkInvite } from "./invite-caps";
 import { ensurePersonalOrg, personalOrgForSession } from "./personal-org";
 
 // Where the verification link lands after Better Auth has checked the token (a web route).
@@ -136,6 +137,31 @@ export function createAuth(
         disableOrganizationDeletion: true,
         // Counts every membership, personal org and joined orgs included (PRD 2.3).
         organizationLimit: env.ORGANIZATION_LIMIT,
+        // Accepting needs the session's address verified, on top of the invited address
+        // matching it (PRD 2.3: normal email verification applies).
+        requireEmailVerificationOnInvitation: true,
+        // Queued, not awaited, like the other sends. The link lands on the web accept page,
+        // which sends a visitor without a session to sign in or sign up with this address.
+        sendInvitationEmail: async ({ id, email, organization, inviter }) => {
+          const url = `${env.BETTER_AUTH_URL}/accept-invitation/${id}?email=${encodeURIComponent(email)}`;
+          void deps
+            .sendEmail({
+              to: email,
+              template: "invitation",
+              data: {
+                url,
+                organizationName: organization.name,
+                inviterName: inviter.user.name,
+              },
+              idempotencyKey: `invitation:${id}`,
+            })
+            .catch((e: unknown) => deps.log(`could not queue invitation email: ${String(e)}`));
+        },
+        organizationHooks: {
+          beforeCreateInvitation: async ({ invitation }) => {
+            await checkInvite(db, env, invitation);
+          },
+        },
         schema: {
           organization: {
             additionalFields: {

@@ -14,6 +14,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
+import { Route as AcceptInvitationIdRouteImport } from './routes/accept-invitation.$id'
 import { Route as DevComponentsRouteImport } from './routes/dev.components'
 import { Route as OrganizationsNewRouteImport } from './routes/organizations.new'
 import { Route as SettingsOrganizationRouteImport } from './routes/settings.organization'
@@ -43,6 +44,11 @@ const SignUpRoute = SignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AcceptInvitationIdRoute = AcceptInvitationIdRouteImport.update({
+  id: '/accept-invitation/$id',
+  path: '/accept-invitation/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DevComponentsRoute = DevComponentsRouteImport.update({
   id: '/dev/components',
   path: '/dev/components',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/accept-invitation/$id': typeof AcceptInvitationIdRoute
   '/dev/components': typeof DevComponentsRoute
   '/organizations/new': typeof OrganizationsNewRoute
   '/settings/organization': typeof SettingsOrganizationRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/accept-invitation/$id': typeof AcceptInvitationIdRoute
   '/dev/components': typeof DevComponentsRoute
   '/organizations/new': typeof OrganizationsNewRoute
   '/settings/organization': typeof SettingsOrganizationRoute
@@ -86,6 +94,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/accept-invitation/$id': typeof AcceptInvitationIdRoute
   '/dev/components': typeof DevComponentsRoute
   '/organizations/new': typeof OrganizationsNewRoute
   '/settings/organization': typeof SettingsOrganizationRoute
@@ -98,6 +107,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sign-in'
     | '/sign-up'
+    | '/accept-invitation/$id'
     | '/dev/components'
     | '/organizations/new'
     | '/settings/organization'
@@ -108,6 +118,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sign-in'
     | '/sign-up'
+    | '/accept-invitation/$id'
     | '/dev/components'
     | '/organizations/new'
     | '/settings/organization'
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sign-in'
     | '/sign-up'
+    | '/accept-invitation/$id'
     | '/dev/components'
     | '/organizations/new'
     | '/settings/organization'
@@ -129,6 +141,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
+  AcceptInvitationIdRoute: typeof AcceptInvitationIdRoute
   DevComponentsRoute: typeof DevComponentsRoute
   OrganizationsNewRoute: typeof OrganizationsNewRoute
   SettingsOrganizationRoute: typeof SettingsOrganizationRoute
@@ -171,6 +184,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignUpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/accept-invitation/$id': {
+      id: '/accept-invitation/$id'
+      path: '/accept-invitation/$id'
+      fullPath: '/accept-invitation/$id'
+      preLoaderRoute: typeof AcceptInvitationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dev/components': {
       id: '/dev/components'
       path: '/dev/components'
@@ -201,6 +221,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
+  AcceptInvitationIdRoute: AcceptInvitationIdRoute,
   DevComponentsRoute: DevComponentsRoute,
   OrganizationsNewRoute: OrganizationsNewRoute,
   SettingsOrganizationRoute: SettingsOrganizationRoute,

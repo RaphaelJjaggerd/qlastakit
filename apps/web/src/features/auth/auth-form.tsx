@@ -27,7 +27,19 @@ const field = (form: FormData, name: string) => {
   return typeof value === "string" ? value : "";
 };
 
-export function AuthForm({ mode, notice }: { mode: "sign-in" | "sign-up"; notice?: AuthNotice }) {
+// `invite` is the invitation the user came from: it rides through the verification link and
+// ends in the accept page. `email` is the invited address, filled in for the user.
+export function AuthForm({
+  mode,
+  notice,
+  invite,
+  email: invitedEmail,
+}: {
+  mode: "sign-in" | "sign-up";
+  notice?: AuthNotice;
+  invite?: string;
+  email?: string;
+}) {
   const router = useRouter();
   const { t } = useTranslation();
   const [error, setError] = useState<MessageKey | null>(null);
@@ -44,9 +56,12 @@ export function AuthForm({ mode, notice }: { mode: "sign-in" | "sign-up"; notice
     setError(null);
     // The router's session source owns the Better Auth client, the same one sign-out uses.
     const { sessionSource } = router.options.context;
+    const callbackURL = invite
+      ? `${appConfig.emailVerifiedPath}&${new URLSearchParams({ invite, email: invitedEmail ?? "" })}`
+      : undefined;
     const failure = signUp
-      ? await sessionSource.signUp(field(form, "name"), email, password)
-      : await sessionSource.signIn(email, password);
+      ? await sessionSource.signUp(field(form, "name"), email, password, callbackURL)
+      : await sessionSource.signIn(email, password, callbackURL);
     setPending(false);
     if (failure !== null) {
       setError(ERROR_KEYS[failure] ?? "auth.error.generic");
@@ -59,6 +74,10 @@ export function AuthForm({ mode, notice }: { mode: "sign-in" | "sign-up"; notice
     }
     // One navigation only: a prior `invalidate()` reloads /sign-in, whose guest guard redirects
     // to the entry path, and the second navigation then aborts that session fetch mid-flight.
+    if (invite) {
+      await router.navigate({ to: "/accept-invitation/$id", params: { id: invite } });
+      return;
+    }
     await router.navigate({ to: appConfig.authenticatedEntryPath });
   }
 
@@ -90,7 +109,14 @@ export function AuthForm({ mode, notice }: { mode: "sign-in" | "sign-up"; notice
       )}
       <div className="space-y-2">
         <Label htmlFor="email">{t("auth.field.email")}</Label>
-        <Input id="email" name="email" type="email" autoComplete="email" required />
+        <Input
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          defaultValue={invitedEmail}
+          required
+        />
       </div>
       <div className="space-y-2">
         <Label htmlFor="password">{t("auth.field.password")}</Label>
@@ -120,7 +146,11 @@ export function AuthForm({ mode, notice }: { mode: "sign-in" | "sign-up"; notice
       </Button>
       <p className="text-sm text-muted-foreground">
         {t(signUp ? "auth.signUp.switch" : "auth.signIn.switch")}{" "}
-        <Link to={signUp ? "/sign-in" : "/sign-up"} className="underline">
+        <Link
+          to={signUp ? "/sign-in" : "/sign-up"}
+          search={invite ? { invite, email: invitedEmail } : undefined}
+          className="underline"
+        >
           {t(signUp ? "auth.signIn.title" : "auth.signUp.title")}
         </Link>
       </p>
