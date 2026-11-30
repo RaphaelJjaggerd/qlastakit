@@ -4593,6 +4593,24 @@ Ref: supastarter (study): auth, mail, organizations.
         wished for 2.10 to fix it; this diff edited that import line and left the warning.
     - Reference: no `Ref:` line.
 
+## 2.10a API suite speed
+- Read: PRD §2.3, §6
+- Build: find why one sign-up through the API costs about a second, and why
+  `auth-email-caps.api.test.ts` runs about 3x slower in the full suite than alone (69 s vs
+  21 s, per the 2.10 review), and fix the cause. Measure first (per-test times, and where
+  one sign-up spends its time); password hashing is a guess, not a finding. Do not raise
+  the 30 s timeout (f4d7678) or loosen an assertion. If the fix changes what a test
+  exercises (for example a cheaper password hash in tests), say so in the log and keep one
+  test on the real path. Why: the slow suite broke 2.10's verify (members and invites
+  timeouts) and 2.11's five-run check (the IP-cap test, "many sign-ups arrive at once from
+  one IP", timed out in 2 of 7 full runs).
+- Done when: per-test times for the members, invites and auth-email-caps files are logged
+  before and after; `scripts/verify.sh` passes 5 times in a row on the same database with
+  no reset, and the log names the runs.
+- Status: todo
+- Retries: 0
+- Log:
+
 ## 2.11 Flaky email retry test
 - Read: PRD §2.4, §6
 - Build: find why `email.api.test.ts` "retries a failed send until it goes out" sometimes
@@ -4607,7 +4625,7 @@ Ref: supastarter (study): auth, mail, organizations.
 - Done when: the cause is named in the log and shown by a run that fails before the fix and
   passes after it; `scripts/verify.sh` passes 5 times in a row against the same database,
   with no reset between, and the log names the runs.
-- Status: blocked
+- Status: todo
 - Retries: 0
 - Log:
   - 2026-11-30: Cause: `test/setup.ts` truncated only `public`, so `send-email` jobs left in
@@ -4633,6 +4651,10 @@ Ref: supastarter (study): auth, mail, organizations.
     card: "2.12 auth-email-caps IP-cap test times out under load".
   - Wish: `pnpm test <path>` filtering works (the `--` is passed to vitest literally), and
     a way to run one API file without approval prompts.
+  - 2026-11-30 Raphael: unblocked. The `auth-email-caps` timeout gets its own card, 2.10a
+    (API suite speed), placed before this one so the loop runs it first. The email fix is
+    committed (7ad21c1); after 2.10a, this card only repeats the five-run `verify.sh` check
+    and logs it.
 
 ## 2.G Phase 2 gate
 - Read: PRD §8, docs/STANDARDS.md, scripts/verify.sh
@@ -4655,6 +4677,8 @@ Ref: supastarter (study): auth, mail, organizations.
   second each; the API timeout is now 30 s (f4d7678). Not yet known: what makes one sign-up
   cost a second (password hashing is the guess, not shown). The gate decides whether to
   measure it, and whether the suite's runtime needs a budget before CI runs it on every PR.
+  Update: it then broke 2.11's five-run check too, so it became card 2.10a; the gate keeps
+  only the runtime-budget question.
 - Note (owner, 2026-11-24): the 2.3 reviewer reported that `Retries` stayed at 0 after two
   returns. Check how `run-tasks.sh` counts retries. Found when the note was added:
   `run-tasks.sh` reads the card's `Retries:` field (`retries()`) and wakes `/advise` at 2;
