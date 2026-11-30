@@ -4607,9 +4607,32 @@ Ref: supastarter (study): auth, mail, organizations.
 - Done when: the cause is named in the log and shown by a run that fails before the fix and
   passes after it; `scripts/verify.sh` passes 5 times in a row against the same database,
   with no reset between, and the log names the runs.
-- Status: todo
+- Status: blocked
 - Retries: 0
 - Log:
+  - 2026-11-30: Cause: `test/setup.ts` truncated only `public`, so `send-email` jobs left in
+    `pgboss.job` by an earlier test or file stayed queued; the next worker on that queue
+    took them and ran them through the test's own adapter, so the retry test's `attempts`
+    counter (and the same-key test's `calls`) counted sends that were not theirs.
+    Shown by a throwaway repro (deleted): one test queues three `send-email` jobs with no
+    worker, the next runs the retry test unchanged. Before the fix: `expected 4 to be 3`.
+    After: both pass. Fix: `beforeEach` in `test/setup.ts` also deletes from `pgboss.job`
+    (guarded by `to_regclass`, so a fresh database works). No assertion loosened, no retry
+    added. The same-key test has the same cause and the same fix; no separate repro was run
+    for it. Decision the card left open: delete rows from `pgboss.job` rather than
+    truncate, since the table is partitioned per queue in pg-boss.
+  - Verify, five runs in a row on the same database, no reset (`.potato/tmp/verify5.sh`,
+    17:55 to 18:15): runs 1, 2, 4, 5 passed; run 3 FAILED in `auth-email-caps.api.test.ts`
+    "queue at most the IP cap when many sign-ups arrive at once from one IP" (test timed
+    out at 30000 ms). The same test also timed out once in an earlier full `pnpm test` run
+    today. Not the email files; the log kept no more detail, so its cause is not found. It
+    fits the sign-up cost wish in the 2.10 log (15 parallel sign-ups against a fixed 30 s
+    timeout). The "5 in a row" criterion is therefore not met.
+  - Blocked: waiting for a decision on the `auth-email-caps` timeout (separate cause, own
+    card: measure it, then fix), after which the five-run check is repeated. Suggested
+    card: "2.12 auth-email-caps IP-cap test times out under load".
+  - Wish: `pnpm test <path>` filtering works (the `--` is passed to vitest literally), and
+    a way to run one API file without approval prompts.
 
 ## 2.G Phase 2 gate
 - Read: PRD §8, docs/STANDARDS.md, scripts/verify.sh
