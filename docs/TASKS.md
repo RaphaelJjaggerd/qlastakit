@@ -3962,9 +3962,28 @@ Ref: supastarter (study): auth, mail, organizations.
 - Build: org context in core, an org id on every product table, notes scoped; the
   migration deletes existing notes rows (no deploy exists yet).
 - Done when: the isolation test passes; verify fails on a product table without an org id.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-11-30. Built: migration `0006_notes_org.sql` (deletes notes rows, adds
+    `organization_id` not null with cascade and an index) mirrored in `schema.ts`. Core:
+    `OrgContext` and `requireOrg(db, ctx)` in `packages/ts/core/src/org.ts` (no active org gives
+    `no_active_org`, a non-member gives `not_a_member`); `listNotes(db, ctx)` and
+    `createNote(db, ctx, input)` filter and write by org. API: `SessionGuard` now puts the
+    context (user id, session's active org) on the request, an `@Org()` param decorator hands
+    it to the controller, the errors filter maps `no_active_org` to 400 and `not_a_member` to
+    403. Isolation test `notes.isolation.api.test.ts`: another user's notes are not listed,
+    switching the active org changes the list, a note lands in the active org, a removed
+    member gets `not_a_member` on both routes, a null active org gets `no_active_org`.
+    `scripts/check-org-id.mjs` (with `scripts/fixtures/org-id/`) fails verify on a table created
+    in `db/migrations` that never gets an `organization_id`; Better Auth's tables, `rate_limit`
+    and `auth_email_send` are exempt by name. Proved: a probe `create table nope` makes it exit
+    1, then the probe was left in gitignored `.potato/tmp`. `scripts/verify.sh` passes. Open
+    decisions taken: the missing/foreign-org codes and statuses above (PRD names the
+    not-a-member code only by role); the check reads SQL migrations only, not the Drizzle
+    mirror. Stubs: none. Wishes: none. Not done: the new isolation tests were not run red
+    against the old unscoped code; I only ran them green. The web app's 403 `not_a_member`
+    handling (set personal org active, reload; PRD 3.2) is not built here.
 
 ## 2.8a Invites
 - Read: PRD §2.3

@@ -12,12 +12,21 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-export const notes = pgTable("notes", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  title: text("title").notNull(),
-  body: text("body").notNull().default(""),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const notes = pgTable(
+  "notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Every product table has an org id (PRD 3.1), added in 0006. `organization` is declared
+    // further down, hence the lazy reference.
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    body: text("body").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("notes_organization_id_idx").on(t.organizationId)],
+);
 
 // Better Auth's tables (0002). Property names are Better Auth's field names, which its
 // Drizzle adapter looks up; the exports are named after its models.

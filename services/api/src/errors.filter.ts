@@ -8,6 +8,8 @@ const STATUS: Record<string, number> = {
   not_found: 404,
   validation_error: 400,
   unauthenticated: 401,
+  no_active_org: 400,
+  not_a_member: 403,
 };
 
 // 4xx statuses that have their own code; any other 4xx is `bad_request`.
