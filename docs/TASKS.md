@@ -4439,8 +4439,8 @@ Ref: supastarter (study): auth, mail, organizations.
   `EMAIL_ADAPTER=resend`).
 - Done when: a test fails if the root `.env` sets `EMAIL_ADAPTER=resend` and the code under
   test picks it up.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-11-30: blocked, waiting for: a machine that runs the auth-heavy API tests inside
     their 5s timeout. Built, uncommitted in the working tree:
@@ -4482,6 +4482,65 @@ Ref: supastarter (study): auth, mail, organizations.
     `--env-file`) for the smoke API; `start` and `dev` still load the root `.env`. Stubs:
     none. Wishes: a way to set a env var for one command in the agent shell without a
     permission prompt, so the planted-env proof does not need a wrapper file.
+  - Review: returned 2026-11-30
+    - Checked: `scripts/verify.sh` ran twice. Run 1 failed only on `email.api.test.ts` "queues
+      one send … same key" (2 vs 1), the known 2.11 flake in a file this diff does not touch.
+      Run 2 passed. Probe 1: a throwaway root `.env.production.local` holding
+      `NODE_ENV=staging` (not the real `.env`), then `vite build` for the web app run from a
+      `.potato/tmp` Node wrapper with `NO_ROOT_ENV=1` and `NODE_ENV` unset. Vite printed
+      "NODE_ENV=staging is not supported in the .env file", so it read the root file. Probe 2:
+      `vite build` with `NODE_ENV=development`, the value `testEnv()` now puts in the smoke
+      web server's env, writes `component-preview-*.js` into `dist/client/assets`; with
+      `NODE_ENV` unset it writes none. Both probe files deleted, tree clean. Not re-run by the
+      checker: `pnpm smoke` with a planted `EMAIL_ADAPTER=resend`.
+    - Spec:
+      - [must] The smoke web server still loads the root env files. `apps/web/vite.config.ts:12`
+        sets `envDir: rootEnvDir` whether or not `NO_ROOT_ENV` is set, and Vite's own
+        `loadEnv` (run by `vite build` and `vite preview`) reads `.env`, `.env.local`,
+        `.env.production` and `.env.production.local` from that dir (probe 1). The card's
+        Build line is "no test or smoke run loads the root `.env`" and it asks for the whole
+        class to be closed. The `NO_ROOT_ENV` guard covers `loadRootEnv` only. Today nothing
+        leaks, because no `VITE_` var is read and `NODE_ENV` is already set. But the first
+        public key a later card adds (a `VITE_` Stripe or Sentry key in phase 3 or 4) would go
+        from a developer's root `.env` into the smoke bundle. Close it on the Vite side as
+        well, with a test that plants a root env file and shows Vite does not read it when
+        `NO_ROOT_ENV` is set. (Vite 8 accepts `envDir: false`, which loads no env files.)
+      - [must] `playwright.config.mts:9-10` says "the servers never read the root .env file
+        themselves (`serve`, NO_ROOT_ENV)", and the 2.10 log says the same. That is false for
+        the web server (probe 1). It breaks STANDARDS line 1: a comment claims only what the
+        code does. This recurs: `docs/STANDARDS.md` cites 0.4b, 0.5, 0.6 and 1.7 for comments or
+        logs that claimed more than the code did.
+      - [minor] Tests 3 and 4 in `services/api/src/test-env.test.ts:23-31` check the config's
+        shape (the command contains `serve`, the env has `NO_ROOT_ENV: "1"`). They do not show
+        a file goes unread. If `serve` gained `--env-file-if-exists=../../.env`, test 3 would
+        still pass. The behaviour that does protect the run is `testEnv()` overriding the
+        inherited env, and test 1 proves that. Either assert on what
+        `services/api/package.json`'s `serve` script actually runs, or rename the tests for
+        what they check.
+      - [minor] `testEnv()` overrides only the keys listed in `.env.example`.
+        `ORGANIZATION_LIMIT` (`services/api/src/env.ts:42`) is not listed, so a root `.env`
+        that sets it still reaches the smoke API. Add it to `.env.example`, or log why it is
+        left out.
+      - [minor] `services/api/src/test-env.test.ts:2` imports `playwright.config.mts`, and
+        importing that file changes `process.env` in the API test worker (`Object.assign`,
+        then `EMAIL_CONSOLE_DIR` set to an absolute path). Nothing breaks today, but a test
+        should not change the env as a side effect of an import.
+      - [minor] Not from this card, but this card makes it unconditional: the 2.9 "production
+        build" is a development build. `testEnv()` sets `NODE_ENV=development` (from
+        `.env.example`), the web server inherits it, and `vite build` then emits the dev-only
+        component preview (probe 2), with `import.meta.env.DEV` true. Before this card,
+        `process.loadEnvFile(".env.example")` did the same whenever `NODE_ENV` was unset,
+        which is the case in CI. The smoke run is therefore not testing the bundle a deploy
+        ships. The 2.G gate should give it a card, or fix it here along with the first [must],
+        since both are in the web server's env.
+    - Standards:
+      - [minor] `playwright.config.mts:6` is still over 100 columns. The 2.9 review raised it,
+        and this diff rewrote the lines right below it without rewrapping it.
+    - Reference: no `Ref:` line.
+    - Recurring: comments and logs that claim more than the code does (STANDARDS line 1) keep
+      coming back. Here the claim could have been checked with one probe. The 2.G gate should
+      decide whether "a claim in a comment or log is shown by a probe or a test" becomes a
+      `/task` step.
 
 ## 2.11 Flaky email retry test
 - Read: PRD §2.4, §6
