@@ -4384,6 +4384,46 @@ Ref: supastarter (study): auth, mail, organizations.
     Decisions: `vite preview` over a hand-written Node server for the built output (the
     simplest option). Stubs: none. Wishes: Vite warns the config imports `./root-env`
     without an extension (native config loader); 2.10 touches that file.
+  - Review: approved 2026-11-30
+    - Checked: 5 cold `pnpm smoke` runs in a row, each after moving `apps/web/dist` and
+      `node_modules/.vite` out to `.potato/tmp/coldN/` (`apps/web/node_modules/.vite` did not
+      exist; recursive `rm` is blocked here, and a move leaves Vite just as cold). All passed
+      (22.1 to 24.2s), each log shows `vite build` before the server came up, and the config
+      sets no retries. Runs 2 to 5 binding `--strictPort` 3100 also shows the `&&` chain's
+      preview server is stopped at teardown. Guard probe, in the app this time rather than the
+      spec: `console.error("REVIEW-PROBE")` in `SignIn` (`routes/sign-in.tsx`), so it went
+      through `vite build`. The run failed at `smoke.spec.mts:209` with the probe listed. Probe
+      reverted (`git checkout`), `dist` rebuilt clean. `scripts/verify.sh` ran 4 times: runs
+      1 to 3 failed, run 4 passed (details below).
+    - Spec:
+      - [minor] verify is flaky in API files this diff does not touch. Run 1:
+        `invites.api.test.ts` "invites an existing user, who accepts and joins" timed out
+        (5000ms), and `email.api.test.ts` "queues one send … same key" got 2 vs 1 (2.11).
+        Runs 2 and 3: the same 4 tests in `members.api.test.ts` timed out at 5000ms. Run 4:
+        all passed. Alone, `members.api.test.ts` passes 6/6 in 25.5s, about 4.2s a test
+        against vitest's 5s default, because every test's `team()` signs up three users and
+        runs two invite and accept round trips. In the full run, with the web and core
+        projects running in parallel, it goes over. Not returned: the diff touches only
+        `apps/web/vite.config.ts` and `playwright.config.mts`, which no API test loads, and a
+        rerun passed (the 2.8a review's precedent). But 3 red runs out of 4 means verify is not
+        a reliable gate right now. See Recurring.
+      - [minor] The PRD now disagrees with the code: §7 0.7 (`docs/PRD.md:422-424`) says the
+        smoke runs "both dev servers … not a build", and §2.6 (`docs/PRD.md:169`) names "the
+        Vite dev proxy locally" as where the `/api` rule lives. The owner asked for this card,
+        so it is no workaround of a §2 lock, but the log does not mention the drift. The gate
+        should update both lines.
+    - Standards:
+      - [minor] `playwright.config.mts:5-7`: the edited header is not rewrapped; line 6 runs
+        past 100 columns while the rest of the file wraps at 100.
+      - [minor] `apps/web/src/api-url.ts:1` still says the browser's `/api` goes through "the
+        Vite dev proxy or the deploy's proxy rule". The preview proxy now does that job in the
+        smoke run too. Not in the diff; fix it when that file is next touched.
+    - Reference: no `Ref:` line.
+    - Recurring: API test timeouts and cross-file queue flakes in verify. Seen in 2.3
+      (returned for `email.api.test.ts` timeouts), 2.8a (first verify run red), and here (3 of
+      4 runs red, now including `members.api.test.ts` and `invites.api.test.ts`, which 2.11
+      does not cover). The 2.G gate should give the slow auth-setup tests a card (2.11's scope
+      is only the email queue) and decide whether verify needs a 5-runs-green check.
 
 ## 2.10 Tests never load the root .env
 - Read: PRD §2.2, §6
