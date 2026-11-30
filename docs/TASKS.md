@@ -4439,7 +4439,7 @@ Ref: supastarter (study): auth, mail, organizations.
   `EMAIL_ADAPTER=resend`).
 - Done when: a test fails if the root `.env` sets `EMAIL_ADAPTER=resend` and the code under
   test picks it up.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-11-30: blocked, waiting for: a machine that runs the auth-heavy API tests inside
@@ -4541,6 +4541,23 @@ Ref: supastarter (study): auth, mail, organizations.
       coming back. Here the claim could have been checked with one probe. The 2.G gate should
       decide whether "a claim in a comment or log is shown by a probe or a test" becomes a
       `/task` step.
+  - 2026-11-30: retry, all findings fixed. Vite side: `viteEnvDir()` in `apps/web/root-env.ts`
+    returns `false` when `NO_ROOT_ENV` is set, and `vite.config.ts` uses it for `envDir`; a new
+    test plants `.env.rootenvtest` with a `VITE_` var and shows `resolveConfig` reads it by
+    default and not with `NO_ROOT_ENV`. I did not run that test red against the old config
+    (it would need `envDir` reverted); the default-reads half of it shows the planted file is
+    seen. The earlier log line "servers never read the root .env" is now true by that test
+    for Vite and by the `serve` script for the API; the playwright comment was reworded to
+    say what each switch does. Minor: smoke web server gets `NODE_ENV=production`, and no
+    `component-preview-*` file is in `dist/client/assets` after `pnpm smoke`. `ORGANIZATION_LIMIT=5`
+    added to `.env.example` so `testEnv()` overrides it (test added). `test-env.test.ts` now
+    imports the Playwright config dynamically and restores `process.env` after; its
+    serve-script test reads `services/api/package.json` and asserts no `env-file`. Comment
+    line rewrapped. `scripts/verify.sh` passed once; `pnpm smoke` passed (1 test) without a
+    planted value this time (a planted-env command needs approval here); the planted
+    `EMAIL_ADAPTER=resend` smoke run is the earlier one. Not run: the 5-green-runs check
+    (2.11's). Stubs: none. Wish: the same as before, one-command env planting without a
+    prompt. Not decided: whether the 2.G gate adds the "claims are probed" `/task` step.
 
 ## 2.11 Flaky email retry test
 - Read: PRD §2.4, §6

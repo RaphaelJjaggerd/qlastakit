@@ -2,7 +2,8 @@
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadRootEnv, rootEnvDir } from "../root-env";
+import { resolveConfig } from "vite";
+import { loadRootEnv, rootEnvDir, viteEnvDir } from "../root-env";
 
 // Mode-specific root env file: loadEnv reads `.env.<mode>` from the root. Not a real
 // mode, so it never touches the developer's own .env.
@@ -42,6 +43,21 @@ describe("web server-side API base URL from the root env file", () => {
     process.env.API_INTERNAL_URL = "http://real.example/api";
     loadRootEnv(mode);
     expect(process.env.API_INTERNAL_URL).toBe("http://real.example/api");
+  });
+
+  // Vite's own env loading (`vite build`, `vite preview`) reads the root files through
+  // `envDir`, not through loadRootEnv, so it is checked on its own.
+  it("Vite reads the root env file by default and none when NO_ROOT_ENV is set", async () => {
+    writeFileSync(file, "VITE_ROOT_ENV_TEST=from-root-file\n");
+    const load = async () =>
+      (await resolveConfig({ configFile: false, mode, envDir: viteEnvDir() }, "build")).env;
+    expect((await load()).VITE_ROOT_ENV_TEST).toBe("from-root-file");
+    process.env.NO_ROOT_ENV = "1";
+    try {
+      expect((await load()).VITE_ROOT_ENV_TEST).toBeUndefined();
+    } finally {
+      delete process.env.NO_ROOT_ENV;
+    }
   });
 
   it("reads nothing from the root file when NO_ROOT_ENV is set", () => {

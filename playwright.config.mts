@@ -3,11 +3,12 @@ import { defineConfig } from "@playwright/test";
 import { testEnv, testUrl } from "./services/api/test/urls.ts";
 
 // The smoke test starts the API and the built web app (`vite build`, then `vite preview`,
-// so the preview proxy applies) itself on their own ports, against the test database. The only pre-step,
-// creating and migrating that database, is e2e/global-setup.mts.
+// so the preview proxy applies) itself on their own ports, against the test database.
+// The only pre-step, creating and migrating that database, is e2e/global-setup.mts.
 // The servers boot from .env.example alone (PRD 2.2). Its values override what the shell
-// holds (mise loads the root .env into it), except the database choice; and the servers
-// never read the root .env file themselves (`serve`, NO_ROOT_ENV). Card 2.10.
+// holds (mise loads the root .env into it), except the database choice. The API runs
+// `serve`, which passes no env file; the web server gets NO_ROOT_ENV, which stops our
+// loader and Vite's `envDir` from reading root files. Card 2.10.
 Object.assign(process.env, testEnv());
 
 // Where the API's console email adapter saves mail; the smoke test reads the verification
@@ -42,7 +43,8 @@ export default defineConfig({
       // The production build, served by `vite preview`; not the dev server.
       command: `pnpm --filter @qlastakit/web exec vite build && pnpm --filter @qlastakit/web exec vite preview --port ${WEB_PORT} --strictPort`,
       url: `http://localhost:${WEB_PORT}`,
-      env: { API_PORT, API_INTERNAL_URL: apiUrl, NO_ROOT_ENV: "1" },
+      // NODE_ENV=production so the build is the one a deploy ships (no dev-only code).
+      env: { API_PORT, API_INTERNAL_URL: apiUrl, NO_ROOT_ENV: "1", NODE_ENV: "production" },
       reuseExistingServer: false,
       timeout: 180_000,
     },
