@@ -10,7 +10,7 @@ const MAX_TRIES = 5;
 function slugBase(name: string): string {
   const base = name
     .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")

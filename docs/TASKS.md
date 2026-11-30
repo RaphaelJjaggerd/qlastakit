@@ -3776,7 +3776,7 @@ Ref: supastarter (study): auth, mail, organizations.
   server's `auth` type.
 - Done when: an API test proves a new user has exactly one personal org and a new
   session is active in it.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-11-25. Built: migration `0005_organization.sql` (organization with `personal`
@@ -3858,6 +3858,20 @@ Ref: supastarter (study): auth, mail, organizations.
       returned in 1.5 and 1.6, and appears again here. The gate could add a standard line:
       a concurrency or idempotency test starts from the state where the guarded branch
       runs, and is shown to fail with the guard removed.
+  - 2026-11-30 (retry 1). The builder's session stopped before its log and commit (card left
+    `in-progress`, changes uncommitted); the owner's session checked the changes and closed
+    the card. Fixed the [must]: the race test now starts from a user whose personal org was
+    deleted (`userWithoutOrg`), warms four pooled connections so the calls really overlap,
+    and races four `ensurePersonalOrg` calls. Proved: with the `pg_advisory_xact_lock` line
+    commented out it failed 3 of 3 runs (`expected 4 to be 1`), restored it passes. Minors
+    fixed: the self-heal branch is tested (same setup, then sign in: one personal owner org,
+    session active in it); `personal: true` is read through `GET /auth/organization/list`;
+    the second same-name user's slug is asserted (`/^test-user-[0-9a-f]{8}$/`); deletion
+    asserts 404 and `ORGANIZATION_DELETION_DISABLED`; `/\p{M}/gu` replaces the raw
+    combining-mark range; the single-argument `and` is gone. Not done: the docs-citation
+    minor (no current-docs citation for the organization plugin, `databaseHooks`,
+    `additionalFields`, `organizationClient`); left for the 2.G decision the review names.
+    `scripts/verify.sh` passes. Open decisions: none. Stubs: none. Wish: none.
 
 ## 2.6b Create and switch
 - Read: PRD §2.3, §3.2, §3.4

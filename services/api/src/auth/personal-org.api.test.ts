@@ -1,7 +1,7 @@
 // Personal org (PRD 2.3): a new user has exactly one personal org, and every new session starts
 // active in it.
 import { member, organization, session, user } from "@qlastakit/db";
-import { and, eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { signIn, signUpUser } from "../../test/auth";
 import { startApp } from "../../test/harness";
@@ -59,26 +59,63 @@ describe("personal org", () => {
     expect(await orgsOf(first.user.id)).toHaveLength(1);
   });
 
-  it("gives two users with the same name separate orgs with different slugs", async () => {
+  it("gives two users with the same name separate orgs, the second with a suffixed slug", async () => {
     const a = await sessionOf((await signUpUser(app.baseUrl)).cookie);
     const b = await sessionOf((await signUpUser(app.baseUrl)).cookie);
     expect(a.session.activeOrganizationId).not.toBe(b.session.activeOrganizationId);
 
-    const slugs = await db()
-      .select({ slug: organization.slug })
-      .from(organization)
-      .where(eq(organization.personal, true));
-    expect(new Set(slugs.map((s) => s.slug)).size).toBe(slugs.length);
+    const slugOf = async (id: string | null) => {
+      const [row] = await db()
+        .select({ slug: organization.slug })
+        .from(organization)
+        .where(eq(organization.id, id!));
+      return row!.slug;
+    };
+    expect(await slugOf(a.session.activeOrganizationId)).toMatch(/^test-user(-[0-9a-f]{8})?$/);
+    expect(await slugOf(b.session.activeOrganizationId)).toMatch(/^test-user-[0-9a-f]{8}$/);
   });
 
-  it("makes one org when called twice at once for the same user", async () => {
+  it("returns the personal flag through Better Auth's organization list", async () => {
     const { cookie } = await signUpUser(app.baseUrl);
-    const { user: me } = await sessionOf(cookie);
-    const [row] = await db().select().from(user).where(eq(user.id, me.id));
+    const res = await fetch(`${app.baseUrl}/auth/organization/list`, { headers: { cookie } });
+    const orgs = (await res.json()) as { personal: boolean; name: string }[];
+    expect(orgs).toHaveLength(1);
+    expect(orgs[0]).toMatchObject({ personal: true, name: "Test User" });
+  });
 
-    const ids = await Promise.all([ensurePersonalOrg(db(), row!), ensurePersonalOrg(db(), row!)]);
-    expect(ids[0]).toBe(ids[1]);
-    expect(await orgsOf(me.id)).toHaveLength(1);
+  describe("a user whose personal org is missing", () => {
+    // Removes the org the user hook made, so the branch that finds none is what runs next.
+    async function userWithoutOrg() {
+      const { cookie, email } = await signUpUser(app.baseUrl);
+      const { user: me } = await sessionOf(cookie);
+      await db()
+        .delete(organization)
+        .where(eq(organization.id, (await orgsOf(me.id))[0]!.id));
+      expect(await orgsOf(me.id)).toHaveLength(0);
+      const [row] = await db().select().from(user).where(eq(user.id, me.id));
+      return { row: row!, email, userId: me.id };
+    }
+
+    it("gets a new personal org from the session hook at sign-in", async () => {
+      const { email, userId } = await userWithoutOrg();
+      const again = await signIn(app.baseUrl, email);
+      const { session: current } = await sessionOf(again.cookie);
+
+      const orgs = await orgsOf(userId);
+      expect(orgs).toHaveLength(1);
+      expect(orgs[0]).toMatchObject({ personal: true, role: "owner" });
+      expect(current.activeOrganizationId).toBe(orgs[0]!.id);
+    });
+
+    it("makes one org when called four times at once", async () => {
+      const { row, userId } = await userWithoutOrg();
+      // Open several pooled connections first: on a cold pool the second call waits to connect
+      // and the first finishes alone, so the race never happens.
+      await Promise.all(Array.from({ length: 4 }, () => db().execute(sql`select pg_sleep(0.2)`)));
+      const ids = await Promise.all(Array.from({ length: 4 }, () => ensurePersonalOrg(db(), row)));
+      expect(new Set(ids).size).toBe(1);
+      expect(await orgsOf(userId)).toHaveLength(1);
+    });
   });
 
   it("sets the active org on the stored session row", async () => {
@@ -88,7 +125,7 @@ describe("personal org", () => {
     const rows = await db()
       .select({ active: session.activeOrganizationId })
       .from(session)
-      .where(and(eq(session.userId, me.id)));
+      .where(eq(session.userId, me.id));
     expect(rows.map((r) => r.active)).toEqual([org!.id]);
   });
 
@@ -100,7 +137,8 @@ describe("personal org", () => {
       headers: { "content-type": "application/json", cookie },
       body: JSON.stringify({ organizationId: current.activeOrganizationId }),
     });
-    expect(res.ok).toBe(false);
+    expect(res.status).toBe(404);
+    expect(((await res.json()) as { code: string }).code).toBe("ORGANIZATION_DELETION_DISABLED");
     const [still] = await db()
       .select()
       .from(organization)
