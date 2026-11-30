@@ -4205,6 +4205,33 @@ Ref: supastarter (study): auth, mail, organizations.
     `email.api.test.ts` "queues one send … same key" (2 vs 1), the same weakness as 2.11's
     "retries a failed send" (shared queue, `calls` counts every job); 2.11 should cover both
     tests. Second run passed. Stubs: none. Wishes: none.
+  - Review: approved 2026-11-30
+    - Checked: `scripts/verify.sh` passed on the first run. `pnpm smoke --retries=0`, seven runs
+      one after another: runs 1 and 2 failed at the note step (`smoke.spec.mts:93`, the
+      note never listed; the snapshot shows an empty list after "Add"), before the invite
+      flow; runs 3 to 7 passed, five in a row, with the guard on both pages and both
+      sessionStorages in the final assertion (run 3 with `--trace on`). The new comment at
+      `auth-form.tsx:60-62` matches Better Auth 1.7.28 (`sign-in.mjs:345`, `:364-368`).
+    - Spec: met. One navigation on invite sign-in (`auth-form.tsx:83`); the guest page goes
+      through the same `guardConsole` helper as the main page (`smoke.spec.mts:23-37`,
+      `:134`, `:155`); the 2nd return's minors are applied (context closed, `baseURL`,
+      `emailLink`).
+      - [minor] My runs 1 and 2 (the first after `verify.sh`) failed at the note step. It is
+        outside the invite flow, so under this card's rule it belongs to 2.9. It is the
+        2.4b2 checker's "note never listed" failure again, so 2.9 should reproduce it.
+      - [minor] The existing user's "Sign in" from the accept page is still not run in a
+        browser (logged). The criterion names only the new user, so this does not return the
+        card. A second smoke guest who already has an account would cover it.
+    - Standards:
+      - [minor] `auth-form.tsx:70`: `setPending(false)` runs before the invite return at
+        `:83`, so the submit button turns back on while Better Auth's full reload is in
+        flight. A second click sends a second sign-in. Keep it pending on that path.
+      - [minor] The log says runs 4 and 5 "may have overlapped on the smoke servers; both
+        passed". With `reuseExistingServer: false` and `--strictPort`, two overlapping runs
+        cannot both start their servers, so they did not overlap. Say what happened, not
+        what might have ("a log line claims only what the code does").
+    - Reference: supastarter is `study`; nothing copied, nothing to compare.
+    - Recurring: the note-step smoke flake (2.4b2, here). 2.9 already carries it.
 
 ## 2.8b Members and roles
 - Read: PRD §2.3, §3.2
