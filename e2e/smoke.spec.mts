@@ -1,9 +1,9 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 // The link in the console email saved for `email` (the adapter writes a `to:` header comment).
-async function verificationLink(email: string, contains = ""): Promise<string> {
+async function emailLink(email: string, contains = ""): Promise<string> {
   const dir = process.env.EMAIL_CONSOLE_DIR!;
   const end = Date.now() + 15_000;
   while (Date.now() < end) {
@@ -17,22 +17,14 @@ async function verificationLink(email: string, contains = ""): Promise<string> {
   throw new Error(`no email arrived for ${email}`);
 }
 
-// The whole kit in a browser: web app, Vite /api proxy, API, Postgres. A unique address per
-// run, since the test database is not truncated by the smoke run.
-test("signs up, signs in and creates a note", async ({ page }) => {
-  const stamp = Date.now();
-  const email = `smoke-${stamp}@example.com`;
-  const password = "correct horse battery staple";
-  const title = `smoke ${stamp}`;
-
-  // Any console.error or uncaught page error fails the run, so a new one cannot slip in.
-  const consoleErrors: string[] = [];
+// Any console.error or uncaught page error on `page` lands in `sink`. `page.on("console")`
+// misses errors logged by a document that is being navigated away (an aborted fetch), so they
+// are also recorded in sessionStorage, which outlives the navigation; read it with `stored`.
+async function guardConsole(page: Page, sink: string[]) {
   page.on("console", (msg) => {
-    if (msg.type() === "error") consoleErrors.push(msg.text());
+    if (msg.type() === "error") sink.push(msg.text());
   });
-  page.on("pageerror", (err) => consoleErrors.push(err.message));
-  // `page.on("console")` misses errors logged by a document that is being navigated away
-  // (an aborted fetch). Record them in sessionStorage, which outlives the navigation.
+  page.on("pageerror", (err) => sink.push(err.message));
   await page.addInitScript(() => {
     const original = console.error;
     console.error = (...args: unknown[]) => {
@@ -42,6 +34,22 @@ test("signs up, signs in and creates a note", async ({ page }) => {
       original.apply(console, args);
     };
   });
+}
+
+const stored = (page: Page) =>
+  page.evaluate(() => JSON.parse(sessionStorage.getItem("smoke:errors") ?? "[]") as string[]);
+
+// The whole kit in a browser: web app, Vite /api proxy, API, Postgres. A unique address per
+// run, since the test database is not truncated by the smoke run.
+test("signs up, signs in and creates a note", async ({ page, browser, baseURL }) => {
+  const stamp = Date.now();
+  const email = `smoke-${stamp}@example.com`;
+  const password = "correct horse battery staple";
+  const title = `smoke ${stamp}`;
+
+  // Any console.error or uncaught page error fails the run, so a new one cannot slip in.
+  const consoleErrors: string[] = [];
+  await guardConsole(page, consoleErrors);
 
   // No session: the protected home page sends us to sign-in.
   await page.goto("/");
@@ -59,7 +67,7 @@ test("signs up, signs in and creates a note", async ({ page }) => {
   await expect(page.getByText("Check your email")).toBeVisible();
 
   // Follow the verification link from the console email, then land on sign-in.
-  await page.goto(await verificationLink(email));
+  await page.goto(await emailLink(email));
   await expect(page).toHaveURL(/\/sign-in\?verified=1$/);
   await expect(page.getByText("Your email address is confirmed.")).toBeVisible();
   await page.waitForLoadState("networkidle");
@@ -118,12 +126,13 @@ test("signs up, signs in and creates a note", async ({ page }) => {
   const guest = `guest-${stamp}@example.com`;
   const invited = await page.request.post("/api/auth/organization/invite-member", {
     data: { email: guest, role: "member" },
-    headers: { origin: "http://localhost:3100" },
+    headers: { origin: baseURL! },
   });
   expect(invited.ok()).toBe(true);
-  const guestPage = await (await page.context().browser()!.newContext()).newPage();
-  guestPage.on("pageerror", (err) => consoleErrors.push(err.message));
-  await guestPage.goto(await verificationLink(guest, "/accept-invitation/"));
+  const guestContext = await browser.newContext({ baseURL });
+  const guestPage = await guestContext.newPage();
+  await guardConsole(guestPage, consoleErrors);
+  await guestPage.goto(await emailLink(guest, "/accept-invitation/"));
   await expect(guestPage.getByText("You are invited")).toBeVisible();
   await guestPage.waitForLoadState("networkidle");
   await guestPage.getByRole("link", { name: "Create account" }).click();
@@ -133,7 +142,7 @@ test("signs up, signs in and creates a note", async ({ page }) => {
   await guestPage.getByLabel("Password").fill(password);
   await guestPage.getByRole("button", { name: "Create account" }).click();
   await expect(guestPage.getByText("Check your email")).toBeVisible();
-  await guestPage.goto(await verificationLink(guest, "/api/auth/verify-email"));
+  await guestPage.goto(await emailLink(guest, "/api/auth/verify-email"));
   await expect(guestPage).toHaveURL(/\/sign-in\?verified=1&invite=/);
   await guestPage.waitForLoadState("networkidle");
   await guestPage.getByLabel("Password").fill(password);
@@ -143,8 +152,7 @@ test("signs up, signs in and creates a note", async ({ page }) => {
   await guestPage.getByRole("button", { name: "Accept invitation" }).click();
   await expect(guestPage.getByRole("button", { name: `Organization: ${renamed}` })).toBeVisible();
 
-  const stored = await page.evaluate(
-    () => JSON.parse(sessionStorage.getItem("smoke:errors") ?? "[]") as string[],
-  );
-  expect([...consoleErrors, ...stored]).toEqual([]);
+  const errors = [...consoleErrors, ...(await stored(page)), ...(await stored(guestPage))];
+  await guestContext.close();
+  expect(errors).toEqual([]);
 });

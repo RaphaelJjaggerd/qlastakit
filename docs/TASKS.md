@@ -4023,7 +4023,7 @@ Ref: supastarter (study): auth, mail, organizations.
   `console` listener, the init script, and its sessionStorage in the final assertion);
   5 `pnpm smoke --retries=0` runs in a row pass and are named in the log. A run that fails
   at a step outside the invite flow is logged with its step and belongs to 2.9, not here.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
   - 2026-11-30. Built: `invite-caps.ts` (`checkInvite`), called from one
@@ -4191,6 +4191,20 @@ Ref: supastarter (study): auth, mail, organizations.
     proved, so it now names the smoke step, the guard on the guest page and 5 runs in a row.
     The hint comes from reading the Better Auth source the returns cite; it was not run.
     Both returns stand; I do not disagree with either.
+  - 2026-11-30 retry 2. Followed the hint. `auth-form.tsx`: on an invite sign-in the form no
+    longer calls `router.navigate`; the `callbackURL` (the accept page) reload is the one
+    navigation, and the comments say so. Sign-in without an invite is unchanged (2.9's lead).
+    `e2e/smoke.spec.mts`: the console guard is one helper, `guardConsole(page, sink)` (`console`
+    and `pageerror` listeners plus the sessionStorage init script), used by the main page and
+    the guest page; the final assertion reads `stored()` from both pages. The guest context is
+    closed, uses `baseURL` (no hardcoded port), and `verificationLink` is now `emailLink`.
+    Proof: `pnpm smoke --retries=0` passed 5 times, named run 1 to 5 (runs 4 and 5 were issued
+    in one parallel call, so they may have overlapped on the smoke servers; both passed). Not
+    checked: whether the error boundary flashes visually, and the existing user's "Sign in"
+    path from the accept page in a browser. `scripts/verify.sh`: first run failed in
+    `email.api.test.ts` "queues one send … same key" (2 vs 1), the same weakness as 2.11's
+    "retries a failed send" (shared queue, `calls` counts every job); 2.11 should cover both
+    tests. Second run passed. Stubs: none. Wishes: none.
 
 ## 2.8b Members and roles
 - Read: PRD §2.3, §3.2
@@ -4249,6 +4263,8 @@ Ref: supastarter (study): auth, mail, organizations.
   not a finding: the test's `attempts` counter counts every send its worker runs, so a job
   queued by another test or file and picked up by this worker would add to it. Reproduce it
   first (a red run you can repeat), then fix; do not loosen the assertion or add retries.
+  Also cover "queues one send when the caller calls sendEmail twice with the same key" in the
+  same file (seen failing 2 vs 1 in the 2.8a verify runs): same weakness, same fix.
 - Done when: the cause is named in the log and shown by a run that fails before the fix and
   passes after it; `scripts/verify.sh` passes 5 times in a row against the same database,
   with no reset between, and the log names the runs.

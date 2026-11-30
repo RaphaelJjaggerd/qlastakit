@@ -58,8 +58,8 @@ export function AuthForm({
     const { sessionSource } = router.options.context;
     const query = invite ? new URLSearchParams({ invite, email: invitedEmail ?? "" }) : null;
     // Sign-up: the verification link returns to sign-in carrying the invite. Sign-in: Better
-    // Auth redirects the browser to this URL on success (a full reload), so it must be the
-    // accept page itself; any other target would win over the router navigation below.
+    // Auth redirects the browser to this URL on success (a full reload) and, for an unverified
+    // address, sends the fresh verification link back to it, so it is the accept page itself.
     const verifiedURL = query ? `${appConfig.emailVerifiedPath}&${query}` : undefined;
     const acceptURL = invite
       ? `/accept-invitation/${encodeURIComponent(invite)}?${new URLSearchParams({ email: invitedEmail ?? "" })}`
@@ -77,12 +77,10 @@ export function AuthForm({
       setSent(true);
       return;
     }
-    // One navigation only: a prior `invalidate()` reloads /sign-in, whose guest guard redirects
-    // to the entry path, and the second navigation then aborts that session fetch mid-flight.
-    if (invite) {
-      await router.navigate({ to: "/accept-invitation/$id", params: { id: invite } });
-      return;
-    }
+    // One navigation only. With an invite, Better Auth's client has already set
+    // `window.location.href` to the accept page; a router navigation as well would start a
+    // session fetch that the reload then aborts mid-flight.
+    if (invite) return;
     await router.navigate({ to: appConfig.authenticatedEntryPath });
   }
 
