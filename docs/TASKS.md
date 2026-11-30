@@ -4367,9 +4367,23 @@ Ref: supastarter (study): auth, mail, organizations.
 - Done when: runtime: 5 cold `pnpm smoke` runs in a row pass, each after clearing the Vite
   cache, with no Playwright retries; and the console-error guard still fails on a probe
   (proved, probe removed).
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-11-30: Built. `playwright.config.mts` web server is now `vite build` then
+    `vite preview` (production build, SSR served by preview; the smoke passes through it).
+    `apps/web/vite.config.ts` gets `preview.proxy` with the same `/api` rule as
+    `server.proxy`. Web server timeout raised to 180s to cover the build (start-up
+    allowance, not a step timeout). No Playwright retries (config sets none).
+    Runtime: 5 cold runs in a row (Vite caches `apps/web/node_modules/.vite`,
+    `node_modules/.vite` and `apps/web/dist` deleted before each), all passed (~21 to
+    24s each). The cold failures seen in 2.4b2 did not recur; I did not find their cause,
+    only that the production build does not show them in 5 runs. Guard probe: a
+    `console.error("PROBE")` added after the first `goto` made the run fail at the
+    `expect(errors).toEqual([])` line with the probe listed; probe removed. verify passes.
+    Decisions: `vite preview` over a hand-written Node server for the built output (the
+    simplest option). Stubs: none. Wishes: Vite warns the config imports `./root-env`
+    without an extension (native config loader); 2.10 touches that file.
 
 ## 2.10 Tests never load the root .env
 - Read: PRD §2.2, §6

@@ -2,8 +2,8 @@ import { resolve } from "node:path";
 import { defineConfig } from "@playwright/test";
 import { testUrl } from "./services/api/test/urls.ts";
 
-// The smoke test starts both dev servers itself (the API and the web app, so the Vite
-// proxy applies) on their own ports, against the test database. The only pre-step,
+// The smoke test starts the API and the built web app (`vite build`, then `vite preview`,
+// so the preview proxy applies) itself on their own ports, against the test database. The only pre-step,
 // creating and migrating that database, is e2e/global-setup.mts.
 // The servers boot from .env.example alone (PRD 2.2); real env vars already set still win.
 process.loadEnvFile(".env.example");
@@ -40,11 +40,12 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: `pnpm --filter @qlastakit/web exec vite dev --port ${WEB_PORT} --strictPort`,
+      // The production build, served by `vite preview`; not the dev server.
+      command: `pnpm --filter @qlastakit/web exec vite build && pnpm --filter @qlastakit/web exec vite preview --port ${WEB_PORT} --strictPort`,
       url: `http://localhost:${WEB_PORT}`,
       env: { API_PORT, API_INTERNAL_URL: apiUrl },
       reuseExistingServer: false,
-      timeout: 120_000,
+      timeout: 180_000,
     },
   ],
 });

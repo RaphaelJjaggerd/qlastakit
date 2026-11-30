@@ -11,7 +11,9 @@ export default defineConfig(({ mode }) => {
   return {
     envDir: rootEnvDir,
     resolve: { tsconfigPaths: true },
+    // `preview` serves the production build (the smoke run), so it needs the rule too.
     server: { proxy: { "/api": api } },
+    preview: { proxy: { "/api": api } },
     plugins: [tailwindcss(), tanstackStart(), viteReact()],
   };
 });
