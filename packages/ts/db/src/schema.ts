@@ -151,6 +151,36 @@ export const authEmailSend = pgTable(
   ],
 );
 
+// Payments (0007). One Stripe customer per org.
+export const stripeCustomers = pgTable("stripe_customers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id")
+    .notNull()
+    .unique()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  stripeCustomerId: text("stripe_customer_id").notNull().unique(),
+  createdAt: timestamp("created_at", stamp).notNull().defaultNow(),
+});
+
+// Subscriptions and one-time purchases (0007). The SQL has the CHECK tying kind to the keys.
+export const purchases = pgTable(
+  "purchases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["subscription", "one_time"] }).notNull(),
+    planId: text("plan_id").notNull(),
+    status: text("status"),
+    subscriptionId: text("subscription_id").unique(),
+    checkoutSessionId: text("checkout_session_id").unique(),
+    createdAt: timestamp("created_at", stamp).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", stamp).notNull().defaultNow(),
+  },
+  (t) => [index("purchases_organization_id_idx").on(t.organizationId)],
+);
+
 export const verification = pgTable("verification", {
   id: uuid("id").primaryKey().defaultRandom(),
   identifier: text("identifier").notNull(),

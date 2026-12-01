@@ -22,6 +22,41 @@ export type CreateNote = {
     body?: string;
 };
 
+export type PlanOutput = {
+    id: PlanIdOutput;
+    name: string;
+    kind: 'subscription' | 'one_time';
+    interval: 'month' | 'year' | null;
+    amount: number;
+    currency: string;
+};
+
+export type PlanIdOutput = 'pro_monthly' | 'pro_yearly' | 'one_time';
+
+export type PurchaseOutput = {
+    id: string;
+    kind: 'subscription' | 'one_time';
+    planId: string;
+    status: string | null;
+    createdAt: string;
+};
+
+export type BillingOutput = {
+    currentPlan: 'free' | 'pro';
+    plans: Array<PlanOutput>;
+    purchases: Array<PurchaseOutput>;
+};
+
+export type PlanId = 'pro_monthly' | 'pro_yearly' | 'one_time';
+
+export type CheckoutInput = {
+    planId: PlanId;
+};
+
+export type CheckoutResultOutput = {
+    url: string;
+};
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -69,3 +104,35 @@ export type CreateNoteResponses = {
 };
 
 export type CreateNoteResponse = CreateNoteResponses[keyof CreateNoteResponses];
+
+export type GetBillingData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/billing';
+};
+
+export type GetBillingResponses = {
+    /**
+     * Plans, current plan and purchases
+     */
+    200: BillingOutput;
+};
+
+export type GetBillingResponse = GetBillingResponses[keyof GetBillingResponses];
+
+export type CreateCheckoutData = {
+    body: CheckoutInput;
+    path?: never;
+    query?: never;
+    url: '/billing/checkout';
+};
+
+export type CreateCheckoutResponses = {
+    /**
+     * Where to send the buyer
+     */
+    201: CheckoutResultOutput;
+};
+
+export type CreateCheckoutResponse = CreateCheckoutResponses[keyof CreateCheckoutResponses];

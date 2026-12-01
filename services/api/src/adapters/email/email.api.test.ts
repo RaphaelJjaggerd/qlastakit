@@ -177,7 +177,16 @@ describe("send job", { timeout: 30_000 }, () => {
 });
 
 describe("boot", () => {
-  const prod = { ...process.env, NODE_ENV: "production" };
+  // Production also refuses the fake payments adapter (3.1a), so this env selects Stripe.
+  const prod = {
+    ...process.env,
+    NODE_ENV: "production",
+    PAYMENTS_ADAPTER: "stripe",
+    STRIPE_SECRET_KEY: "sk_test_x",
+    STRIPE_PRICE_PRO_MONTHLY: "p1",
+    STRIPE_PRICE_PRO_YEARLY: "p2",
+    STRIPE_PRICE_ONE_TIME: "p3",
+  };
 
   it("refuses NODE_ENV=production with the console adapter", () => {
     expect(() => loadEnv({ ...prod, EMAIL_ADAPTER: "console" })).toThrow(

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateNoteData, CreateNoteResponses, GetHealthData, GetHealthResponses, ListNotesData, ListNotesResponses } from './types.gen';
+import type { CreateCheckoutData, CreateCheckoutResponses, CreateNoteData, CreateNoteResponses, GetBillingData, GetBillingResponses, GetHealthData, GetHealthResponses, ListNotesData, ListNotesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -24,6 +24,17 @@ export const listNotes = <ThrowOnError extends boolean = false>(options?: Option
 
 export const createNote = <ThrowOnError extends boolean = false>(options: Options<CreateNoteData, ThrowOnError>): RequestResult<CreateNoteResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateNoteResponses, unknown, ThrowOnError>({
     url: '/notes',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const getBilling = <ThrowOnError extends boolean = false>(options?: Options<GetBillingData, ThrowOnError>): RequestResult<GetBillingResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetBillingResponses, unknown, ThrowOnError>({ url: '/billing', ...options });
+
+export const createCheckout = <ThrowOnError extends boolean = false>(options: Options<CreateCheckoutData, ThrowOnError>): RequestResult<CreateCheckoutResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateCheckoutResponses, unknown, ThrowOnError>({
+    url: '/billing/checkout',
     ...options,
     headers: {
         'Content-Type': 'application/json',

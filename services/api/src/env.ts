@@ -50,6 +50,13 @@ const schema = z.object({
   // Required only when EMAIL_ADAPTER=resend (checked below).
   EMAIL_FROM: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),
+  // Payments (PRD 2.4): `fake` makes no network call; `stripe` is the real provider. The
+  // Stripe keys and price IDs are required only when PAYMENTS_ADAPTER=stripe (checked below).
+  PAYMENTS_ADAPTER: z.enum(["fake", "stripe"]).default("fake"),
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_PRICE_PRO_MONTHLY: z.string().optional(),
+  STRIPE_PRICE_PRO_YEARLY: z.string().optional(),
+  STRIPE_PRICE_ONE_TIME: z.string().optional(),
 });
 
 // Cross-field rules: a provider's keys only when it is selected, and no stand-in adapter
@@ -72,6 +79,28 @@ const checked = schema
             message: `required when EMAIL_ADAPTER=resend`,
           });
       }
+    }
+    if (env.PAYMENTS_ADAPTER === "stripe") {
+      for (const key of [
+        "STRIPE_SECRET_KEY",
+        "STRIPE_PRICE_PRO_MONTHLY",
+        "STRIPE_PRICE_PRO_YEARLY",
+        "STRIPE_PRICE_ONE_TIME",
+      ] as const) {
+        if (!env[key])
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: `required when PAYMENTS_ADAPTER=stripe`,
+          });
+      }
+    }
+    if (env.NODE_ENV === "production" && env.PAYMENTS_ADAPTER === "fake") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["PAYMENTS_ADAPTER"],
+        message: "must not be fake when NODE_ENV=production (no payment would be taken)",
+      });
     }
     if (env.NODE_ENV === "production" && env.EMAIL_ADAPTER === "console") {
       ctx.addIssue({

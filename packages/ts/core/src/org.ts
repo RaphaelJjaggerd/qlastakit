@@ -12,12 +12,27 @@ export interface OrgContext {
 
 /** Returns the org id once the user is known to be a member; throws a coded error otherwise. */
 export async function requireOrg(db: Db, ctx: OrgContext): Promise<string> {
+  return (await requireOrgRole(db, ctx)).orgId;
+}
+
+/**
+ * Like `requireOrg`, and when `allowed` is given the member's role must be one of them,
+ * else a coded `forbidden`. Returns the org id and the role.
+ */
+export async function requireOrgRole(
+  db: Db,
+  ctx: OrgContext,
+  allowed?: readonly string[],
+): Promise<{ orgId: string; role: string }> {
   if (!ctx.orgId) throw new CodedError("no_active_org", "No active organization");
   const [row] = await db
-    .select({ id: member.id })
+    .select({ role: member.role })
     .from(member)
     .where(and(eq(member.organizationId, ctx.orgId), eq(member.userId, ctx.userId)))
     .limit(1);
   if (!row) throw new CodedError("not_a_member", "You are not a member of this organization");
-  return ctx.orgId;
+  if (allowed && !allowed.includes(row.role)) {
+    throw new CodedError("forbidden", "Your role cannot do this");
+  }
+  return { orgId: ctx.orgId, role: row.role };
 }

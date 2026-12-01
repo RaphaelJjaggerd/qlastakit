@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createNote, getHealth, listNotes, type Options } from '../sdk.gen';
-import type { CreateNoteData, CreateNoteResponse, GetHealthData, GetHealthResponse, ListNotesData, ListNotesResponse } from '../types.gen';
+import { createCheckout, createNote, getBilling, getHealth, listNotes, type Options } from '../sdk.gen';
+import type { CreateCheckoutData, CreateCheckoutResponse, CreateNoteData, CreateNoteResponse, GetBillingData, GetBillingResponse, GetHealthData, GetHealthResponse, ListNotesData, ListNotesResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -73,6 +73,35 @@ export const createNoteMutation = (options?: Partial<Options<CreateNoteData>>): 
     const mutationOptions: UseMutationOptions<CreateNoteResponse, DefaultError, Options<CreateNoteData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await createNote({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getBillingQueryKey = (options?: Options<GetBillingData>) => createQueryKey('getBilling', options);
+
+export const getBillingOptions = (options?: Options<GetBillingData>) => queryOptions<GetBillingResponse, DefaultError, GetBillingResponse, ReturnType<typeof getBillingQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getBilling({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getBillingQueryKey(options)
+});
+
+export const createCheckoutMutation = (options?: Partial<Options<CreateCheckoutData>>): UseMutationOptions<CreateCheckoutResponse, DefaultError, Options<CreateCheckoutData>> => {
+    const mutationOptions: UseMutationOptions<CreateCheckoutResponse, DefaultError, Options<CreateCheckoutData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createCheckout({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

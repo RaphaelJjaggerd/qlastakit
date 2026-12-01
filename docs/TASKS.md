@@ -5219,7 +5219,7 @@ Ref: supastarter (study): payments, storage, AI.
   (owner and admin allowed, member refused), a Pro checkout refused when a seeded active
   subscription exists, a second one-time checkout by the same org not refused, and the
   org isolation test for purchases.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
   - 2026-12-01: blocked, waiting for: permission to run `pnpm --filter @qlastakit/api add
@@ -5235,6 +5235,30 @@ Ref: supastarter (study): payments, storage, AI.
   - 2026-12-01 Raphael: unblocked. `stripe` 23.2.0 installed in `services/api` by the owner's
     session (c3ceb6f; lockfile adds only `stripe`, `scripts/verify.sh` passes). Set back to
     `todo`; the retry builds from the design above.
+  - 2026-12-01: done. Built: migration 0007 (`stripe_customers`, `purchases` with the CHECK
+    tying kind to its keys and unique session and subscription ids) and its schema mirror;
+    core `payments/` (plan config, `PaymentsAdapter` interface, `createCheckout`,
+    `recordPurchase` upsert, `currentPlan`, `getBilling`) and `requireOrgRole` (`requireOrg`
+    now delegates to it); API `adapters/payments` (fake and Stripe, `PAYMENTS_ADAPTER`, keys
+    and prices required only for stripe, fake refused in production) and `features/billing`
+    (`GET /billing`, `POST /billing/checkout`); `forbidden` (403) and `already_subscribed`
+    (409) in `errors.filter.ts`; env keys in `.env.example`; contract regenerated. Tests: core
+    unit tests, API tests on the fake (owner and admin allowed, member refused, Pro refused
+    with a seeded active subscription, canceled allows Pro again, repeat one-time checkout
+    not refused, org isolation, not_a_member, idempotent `recordPurchase`), adapter tests
+    against a stub Stripe client, env tests. `scripts/verify.sh` passes.
+    Open decisions taken: plan amounts are placeholders (Pro 15.00/month, 150.00/year, "Extra
+    pack" 49.00, usd); checkout input is only `{planId}`, and the adapter builds success and
+    cancel URLs from `BETTER_AUTH_URL` (`/billing?checkout=success|cancelled`), so no open
+    redirect; the Stripe API version is pinned to the SDK's own `2026-11-18.endive`; the
+    customer is created with an idempotency key per org, then inserted ON CONFLICT DO
+    NOTHING; the `email.api.test.ts` production env now selects stripe, since production
+    refuses the fake. The `mode` of the Stripe session and the metadata keys follow the
+    installed SDK's types; I did not fetch current Stripe docs or call Stripe, so the
+    real-Stripe path is untested until 3.2 with test keys.
+    Stubs: none. The webhook (3.1b) will read `organizationId` and `planId` from the session
+    and subscription metadata set here. Wishes: a shared test helper for "second user joins
+    org with role" (written inline in `billing.api.test.ts`; 2.8b may want it too).
 
 ## 3.1b Stripe webhooks
 - Read: PRD §2.4, §3.3
