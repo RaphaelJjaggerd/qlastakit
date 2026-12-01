@@ -1,4 +1,4 @@
-# supastarter  (vetted 2026-11-24, mode study)
+# supastarter  (vetted 2026-11-24, extended 2026-12-01, mode study)
 
 ## Summary
 A Next.js 15 + Hono + Prisma SaaS kit from early 2025 (better-auth 1.1.14). Study mode:
@@ -45,6 +45,58 @@ Not run: no tests were executed (reference is read-only, untrusted).
   All already covered by PRD §3.5.
 - No rate-limit config found; qlastakit's limits are 2.4c and 2.5 (Postgres, no Redis).
 - Not verified: invite expiry default (better-auth default, not set in the repo).
+
+## Payments, storage and AI (added 2026-12-01, card 3.0)
+Read by a scout (Glob, Grep, Read only). The Creem and Chargebee providers and the web
+`payments` components were not opened. I did not re-read the cited lines myself. Paths
+are under `references/supastarter/`.
+
+### Ideas worth taking
+- Provider contract (`packages/payments/types.ts:1-40`): `createCheckoutLink`,
+  `createCustomerPortalLink`, `setSubscriptionSeats`, `getInvoices`, `webhookHandler`.
+  Small enough to keep; qlastakit's adapter takes plain args and returns plain data
+  (the webhook verifies the signature, core applies the event). (3.1a, 3.1b.)
+- Stripe webhook events that matter (`provider/stripe/index.ts:129-272`): signature
+  verified with `constructEventAsync`; `checkout.session.completed` (one-time purchase),
+  `customer.subscription.created` / `updated` / `deleted`. Others return 200. (3.1b.)
+- Purchase model (`schema.prisma:165-180`): one table for subscriptions and one-time
+  purchases, owned by a user or an org, `subscriptionId` unique. (3.1a.)
+- Seat sync on invite accept and member change (`auth/lib/organization.ts:21-59`). (3.2.)
+- Storage: signed PUT URL via S3 presign, short expiry (60s). (3.4.)
+- AI: streaming endpoint plus a persisted chat per user or org (`AiChat`). (3.5.)
+
+### Defects seen (do not repeat)
+- Stripe client has no pinned `apiVersion` (`stripe/index.ts:26`, stripe ^17.5).
+- Webhook not idempotent: one-time create (:178) and subscription create (:206) are plain
+  inserts; a retry duplicates or hits the unique key, returns 400, Stripe retries again.
+  `deleted` (:248) throws when the row is missing; `updated` (:234) silently drops.
+  No Stripe session or event id stored. Use a unique event or session key and upsert.
+- `:266` echoes raw error text to the caller.
+- Purchase `organizationId` and `userId` both nullable with no check constraint. Add a
+  CHECK that exactly one is set.
+- `routes/payments/router.ts:182-204`: portal link skips ownership checks when a purchase
+  has neither owner; `purchaseId` optional. `:47-57` and `lib/purchases.ts:6-15` list
+  purchases by org with no membership check. `:109-126` checkout for any org with no
+  membership check; `productId` not validated against configured plans; `redirectUrl`
+  goes straight to `success_url` (open redirect). Every one needs the membership check
+  (2.7 pattern) and an allowlist.
+- Seat sync is swallowed on error and not hooked on member removal or leave; no webhook
+  reconciliation.
+- `provider/lemonsqueezy/index.ts:98-103` `getInvoices` calls itself (infinite recursion);
+  `:36` `parseInt(productId)`. Do not use as proof the contract holds.
+- `routes/uploads.ts:43-45`: any signed-in user can get a PUT URL for any key (can
+  overwrite others' files). `storage/provider/s3/index.ts:48-70`: ContentType fixed to
+  `image/jpeg`, no size limit, no key prefix. Scope keys to user or org, check type
+  and size.
+- `routes/ai.ts:151-184`: `onFinish` overwrites stored `messages` with client-supplied
+  history, so the server trusts the client and concurrent writes race; no length limit
+  (:133-137); org chats open to any member with no role check. `ai ^4.1.0` and
+  `ai/react` `useChat` are outdated (follow current AI SDK docs, PRD §3.5). `AiChat` is
+  `messages Json[]` with no indexes; use a messages table and indexes.
+- Logic inside route handlers, Prisma, 2025 library calls: already PRD §3.5.
+
+### Verdicts needing an owner decision
+None. Study mode: nothing copied.
 
 ## Adaptation
 Follow the translation table in `docs/REFERENCES.md`. For every library call, cite the

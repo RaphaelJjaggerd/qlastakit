@@ -4999,7 +4999,7 @@ Ref: supastarter (study): payments, storage, AI.
 - Read: PRD §3.5
 - Done when: `/vet supastarter` has written a report for the payments types, Stripe
   adapter, purchases model, storage and AI paths, and no verdict needs an owner decision.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
   - 2026-12-01: blocked, waiting for: the Phase 2 gate on `origin/main`. After
@@ -5007,6 +5007,15 @@ Ref: supastarter (study): payments, storage, AI.
     Merge phase-2 (owner sign-off on 2.G), then set this card back to `todo`.
   - 2026-12-01 Raphael: `phase-2` merged to `main` (PR #3, 0aa6af3), local `main` pulled,
     `phase-3` created from it; set back to `todo`.
+  - 2026-12-01: done. Built: extended `docs/references/supastarter.md` with payments
+    contract, Stripe webhook events, Purchase model, storage and AI paths (ideas plus
+    defects to avoid); updated `Vetted:` in REFERENCES.md. Open decisions: none; study
+    mode so no keep/fix/reject verdicts. Stubs: none. Limits: a scout read the files
+    (Glob/Grep/Read); I did not re-read the cited lines; Creem and Chargebee providers
+    and web payments components not opened; no tests run. Wishes: none. Notes for later
+    cards: 3.1b needs idempotent webhooks keyed on event/session id; 3.1a Purchase needs a
+    one-owner CHECK; 3.2/3.4/3.5 need membership checks, key-scoped signed URLs and
+    server-side chat persistence.
 
 ## 3.0a Env keys listed in .env.example
 - Read: PRD §2.5
