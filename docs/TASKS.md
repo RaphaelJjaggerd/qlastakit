@@ -4990,9 +4990,12 @@ Ref: supastarter (study): payments, storage, AI.
 - Read: PRD §3.5
 - Done when: `/vet supastarter` has written a report for the payments types, Stripe
   adapter, purchases model, storage and AI paths, and no verdict needs an owner decision.
-- Status: todo
+- Status: blocked
 - Retries: 0
 - Log:
+  - 2026-12-01: blocked, waiting for: the Phase 2 gate on `origin/main`. After
+    `git fetch origin`, `origin/main` (14303fa) has 2.G as `todo` and no phase-2 merge.
+    Merge phase-2 (owner sign-off on 2.G), then set this card back to `todo`.
 
 ## 3.0a Env keys listed in .env.example
 - Read: PRD §2.5
