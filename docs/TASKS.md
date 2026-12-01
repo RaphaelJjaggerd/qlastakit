@@ -5049,9 +5049,20 @@ Ref: supastarter (study): payments, storage, AI.
   tests and the smoke bundle (2.10: `ORGANIZATION_LIMIT`, found by hand).
 - Done when: verify fails on a probe key added to `env.ts` and not to `.env.example` (red,
   named in the log), passes on the repo.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-12-01: done. Built: `scripts/check-env-example.mjs`, wired into `verify.sh`. It
+    reads the keys declared in the zod schema of `services/api/src/env.ts` (`NAME: z...`)
+    and every `VITE_` name in non-test files under `apps/web/src`, and fails on any not
+    listed as `NAME=` in `.env.example`. Self-test fixtures in
+    `scripts/fixtures/env-example/` (`banned.txt`, `allowed.txt`, `example.env`; plain text
+    so typecheck and lint skip them), plus an inline `VITE_` case. Red probe: added
+    `PROBE_UNLISTED_KEY` to `env.ts`; the check failed naming `PROBE_UNLISTED_KEY`; probe
+    reverted. On the repo it passes (no key was missing). `scripts/verify.sh` passes. Open
+    decisions: the check reads the schema by regex, not by importing `env.ts`, so a key
+    read outside the `NAME: z...` shape (e.g. a bare `process.env.X`) is not seen. Stubs:
+    none. Wishes: none.
 
 ## 3.0b Web handling of not_a_member
 - Read: PRD §3.2
