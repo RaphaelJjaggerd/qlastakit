@@ -5219,8 +5219,8 @@ Ref: supastarter (study): payments, storage, AI.
   (owner and admin allowed, member refused), a Pro checkout refused when a seeded active
   subscription exists, a second one-time checkout by the same org not refused, and the
   org isolation test for purchases.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-12-01: blocked, waiting for: permission to run `pnpm --filter @qlastakit/api add
     stripe`. The sandbox refused the command (it needs approval) and nothing was installed.
@@ -5259,6 +5259,66 @@ Ref: supastarter (study): payments, storage, AI.
     Stubs: none. The webhook (3.1b) will read `organizationId` and `planId` from the session
     and subscription metadata set here. Wishes: a shared test helper for "second user joins
     org with role" (written inline in `billing.api.test.ts`; 2.8b may want it too).
+  - Review: returned 2026-12-01. `scripts/verify.sh` passes. No runtime criterion. The
+    checker's own red runs (one probe, reverted, tree clean): in `payments/service.ts` it
+    added `member` to `CHECKOUT_ROLES`, `canceled` to `PRO_STATUSES`, disabled the
+    `already_subscribed` branch, dropped the org filter in `getBilling` and the
+    `onConflictDoNothing` in the one-time `recordPurchase`. `pnpm exec vitest run
+    services/api/src/features/billing` then failed exactly the five matching tests (admin and
+    member roles, already_subscribed, "free while canceled", org isolation, idempotent);
+    green again after the revert. The done criteria are met by code and those tests.
+    Spec:
+    - [must] `packages/ts/core/src/payments/service.ts:53` and
+      `services/api/src/features/billing/billing.api.test.ts:93`: `GET /billing` is open to
+      every member ("Any member may read"), and a test asserts it. PRD §2.3 Roles gives
+      billing to owner and admin ("Member: uses the product"), and 3.2 builds this endpoint
+      "limited by role (§2.3)". The card did not ask for a read endpoint; the log lists it under
+      Built but names neither the endpoint as ahead of 3.2 nor who may read it as a decision.
+      Either refuse a member with `forbidden` (and turn the test round), or log the decision
+      with its reason against §2.3. The isolation test needs a read; a role-limited one does.
+    - [minor] `service.ts:38`: `currentPlan` (the plan-lookup function the card asks for)
+      is exported but nothing calls or tests it; `getBilling` (`:62`) repeats its body. Have
+      `getBilling` share the lookup, or call `currentPlan` in a test.
+    - [minor] `packages/ts/core/src/payments/schema.ts:87`: `PurchaseEvent` does not tie
+      `planId` to `kind`. `{kind: "subscription", planId: "one_time", status: "active"}` is
+      accepted and makes the org Pro; `{kind: "one_time", planId: "pro_monthly"}` is accepted
+      too. The unit case at `service.test.ts:39` looks like it covers this but is refused
+      only for its empty session id. Narrow `planId` per branch before 3.1b feeds webhook
+      metadata in.
+    - [minor] `recordPurchase`'s core unit tests (`service.test.ts:34`) cover only refusals;
+      its idempotent behaviour is proven only in the API suite (`billing.api.test.ts:213`).
+      Acceptable, since the card's "unit tests" is met by the refusals plus the API test, but
+      say so in the log.
+    Standards:
+    - [must] `services/api/src/features/billing/billing.api.test.ts:124-142`: the test named
+      "answers validation_error to a bad body, never reading a redirect URL from it" asserts
+      201 for its `successUrl` case, not `validation_error` (the name says what it does not
+      assert), and branches on its input. The "never reading a redirect URL" half runs on the
+      fake adapter, which builds its URL from `appUrl` whatever it is given, so
+      `not.toContain("evil.test")` cannot go red even if core passed the body through: it
+      does not reach its result through the path its name claims. Split it: one test for the
+      two bad bodies (`validation_error`), and one that proves an extra `successUrl` is
+      dropped where it can fail (e.g. the adapter's `createCheckout` input, or the Stripe
+      adapter test at `payments.test.ts:34`, which already pins `success_url`). The test-name
+      mismatch recurs (1.5, 1.6, 2.4a twice, 2.4b; the 2.G owner checklist).
+    - [must] STANDARDS "A new test is shown red against the state before its step ... the log
+      names both runs": the log names no red run for any of the new tests. The checker's runs
+      above cover five API tests; the retry names a red run for the rest it relies on (the
+      Stripe adapter tests, the payments env tests, the fake adapter test, the core refusal
+      cases) and for the tests it changes. This recurs after 2.G made it the method change
+      (2.7, 2.8b, 2.10, 2.11 before it); 3.0a, 3.0b and 3.0c each named theirs.
+    - [minor] `packages/ts/core/src/org.ts:25`: `allowed?: readonly string[]` takes roles as
+      plain strings (possible primitive obsession): a misspelt role forbids silently. A
+      `Role` union would catch it at compile time.
+    - [minor] The Stripe calls cite the installed SDK, not fetched docs, and the log says so,
+      which meets the fallback (no §3.5 row names 3.1a). The pinned `2026-11-18.endive` matches
+      the installed SDK's `ApiVersion` (checked). 3.1b's card says "confirm in current Stripe
+      docs": that one needs the fetched page.
+    Reference (study mode, nothing copied): every 3.1a defect in
+    `docs/references/supastarter.md` is avoided: `apiVersion` pinned, membership and role
+    checked before checkout and listing, the plan validated against the config, no redirect
+    URL taken from the request, `organization_id` not null, purchases keyed by unique session
+    and subscription ids with upserts.
 
 ## 3.1b Stripe webhooks
 - Read: PRD §2.4, §3.3
