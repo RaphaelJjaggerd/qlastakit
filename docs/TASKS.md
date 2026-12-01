@@ -4980,6 +4980,15 @@ Ref: supastarter (study): auth, mail, organizations.
         asks for a decision on any repeat; this one has none. For the owner at sign-off.
     - Standards: no findings. The sharpened docs-citation line is one judgement and names
       the card it binds (3.5).
+  - 2026-12-01 Raphael: signed off. `phase-2` pushed and merged to `main` (PR #3, 0aa6af3),
+    local `main` fast-forwarded to it, `phase-3` created from it. CI did not run: both
+    phase-2 runs (push and PR) say "The job was not started because your account is locked
+    due to a billing issue" (same billing lock as 0.G and 1.G). Signed off on the loop's
+    local runs instead: `scripts/verify.sh` passed in 2.10a and 2.11 (five in a row each)
+    and in the 2.G review; `pnpm smoke` passed in the 2.10 review. 0.8 stays
+    `Awaiting sign-off` until CI runs green once on GitHub. Still open for the owner, not
+    blocking Phase 3: the `/task` step 6 edit, the PRD §2.3 and §7 0.7 amendments, and the
+    review's gate-level repeat (third gate returned for an incomplete step 3).
 
 # Phase 3: Modules, settings and Google sign-in
 
@@ -4990,12 +4999,14 @@ Ref: supastarter (study): payments, storage, AI.
 - Read: PRD §3.5
 - Done when: `/vet supastarter` has written a report for the payments types, Stripe
   adapter, purchases model, storage and AI paths, and no verdict needs an owner decision.
-- Status: blocked
+- Status: todo
 - Retries: 0
 - Log:
   - 2026-12-01: blocked, waiting for: the Phase 2 gate on `origin/main`. After
     `git fetch origin`, `origin/main` (14303fa) has 2.G as `todo` and no phase-2 merge.
     Merge phase-2 (owner sign-off on 2.G), then set this card back to `todo`.
+  - 2026-12-01 Raphael: `phase-2` merged to `main` (PR #3, 0aa6af3), local `main` pulled,
+    `phase-3` created from it; set back to `todo`.
 
 ## 3.0a Env keys listed in .env.example
 - Read: PRD §2.5
