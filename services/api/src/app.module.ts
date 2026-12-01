@@ -10,6 +10,7 @@ import { ErrorsFilter } from "./errors.filter";
 import { BillingModule } from "./features/billing/billing.module";
 import { HealthModule } from "./features/health/health.module";
 import { NotesModule } from "./features/notes/notes.module";
+import { WebhooksModule } from "./features/webhooks/webhooks.module";
 import { JobsModule } from "./jobs/jobs.module";
 
 @Module({
@@ -29,6 +30,7 @@ export class AppModule {
         JobsModule.forRoot(env),
         EmailModule.forRoot(env),
         PaymentsModule.forRoot(env),
+        WebhooksModule.forRoot(env),
       ],
     };
   }

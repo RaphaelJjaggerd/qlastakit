@@ -63,6 +63,8 @@ export async function createApp(options: Options = {}): Promise<INestApplication
     .getHttpAdapter()
     .getInstance()
     .all("/api/auth/*splat", toNodeHandler(app.get<Auth>(AUTH)));
+  // Stripe signs the exact bytes it sends, so its webhook route gets the raw body (3.1b).
+  app.use("/api/webhooks/stripe", express.raw({ type: "application/json", limit: "1mb" }));
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   SwaggerModule.setup("api/docs", app, () => buildSpec(app), {

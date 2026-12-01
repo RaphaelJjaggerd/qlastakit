@@ -57,6 +57,9 @@ const schema = z.object({
   STRIPE_PRICE_PRO_MONTHLY: z.string().optional(),
   STRIPE_PRICE_PRO_YEARLY: z.string().optional(),
   STRIPE_PRICE_ONE_TIME: z.string().optional(),
+  // The webhook signing secret (whsec_...); required when PAYMENTS_ADAPTER=stripe. Unset, the
+  // webhook endpoint refuses every request.
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
 });
 
 // Cross-field rules: a provider's keys only when it is selected, and no stand-in adapter
@@ -86,6 +89,7 @@ const checked = schema
         "STRIPE_PRICE_PRO_MONTHLY",
         "STRIPE_PRICE_PRO_YEARLY",
         "STRIPE_PRICE_ONE_TIME",
+        "STRIPE_WEBHOOK_SECRET",
       ] as const) {
         if (!env[key])
           ctx.addIssue({

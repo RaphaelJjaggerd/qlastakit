@@ -5381,9 +5381,37 @@ Ref: supastarter (study): payments, storage, AI.
   `customer.subscription.deleted` (confirm in current Stripe docs).
 - Done when: API tests with signed webhook fixtures pass, the same event delivered twice
   changes nothing, and two completed one-time checkouts make two rows.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-12-01: done. Built: `POST /api/webhooks/stripe` (`features/webhooks`, left out of the
+    spec; Express raw body mounted for that route before `express.json()`), which verifies the
+    signature with the SDK's `webhooks.constructEvent` (400 on a bad, missing or tampered
+    signature, or when `STRIPE_WEBHOOK_SECRET` is unset) and queues a `stripe-event` pg-boss
+    job whose id derives from Stripe's event id, so a redelivery queues nothing. The job calls
+    core `recordPurchase`. `adapters/payments/webhook.ts` maps events to `PurchaseEvent`:
+    `checkout.session.completed` (mode payment, paid, metadata `one_time`) and
+    `customer.subscription.created|updated|deleted` (metadata from 3.1a's checkout); everything
+    else, and subscriptions we did not start, return 200 and record nothing. Env
+    `STRIPE_WEBHOOK_SECRET` (required with the stripe adapter, in `.env.example`). Tests: 7 API
+    tests with signed fixtures (bad signatures, same event twice gives one row and one job, two
+    sessions give two rows, ignored events, created/updated/deleted on one row with the billing
+    endpoint's plan following, no secret) plus the env test. Red runs (breaks reverted):
+    replacing `constructEvent` with `JSON.parse`, dropping the `payment_status` check and
+    dropping the job id failed exactly the signature, the unpaid-ignored and the once-only
+    tests; the other four webhook tests and the env test were not run red.
+    Open decisions taken: webhook parsing lives in the API (not on core's `PaymentsAdapter`),
+    so the fake adapter needs no webhook code and tests run on the app's real endpoint;
+    `customer.subscription.created` is handled besides the card's two, because a new
+    subscription may send no `updated`; the fake adapter mode still serves the endpoint when a
+    secret is set. Docs: I fetched Stripe's subscription-webhooks and signature pages
+    (subscription events, duplicate delivery, raw body confirmed); the checkout fulfillment
+    page was not fetched, so `checkout.session.completed` with `payment_status == paid` rests
+    on the SDK types, and `checkout.session.async_payment_succeeded` (delayed methods) is not
+    handled. Not tested against real Stripe or the Stripe CLI (3.2 with test keys).
+    Stubs: none. Wishes: Stripe does not guarantee event order, and an old `updated` arriving
+    after `deleted` would revive a canceled row; guarding that needs an event timestamp column
+    or a re-fetch of the subscription, left open (card for the gate to weigh).
 
 ## 3.2 Billing page
 - Precondition (human): Stripe test-mode keys and prices exist and their IDs are in the

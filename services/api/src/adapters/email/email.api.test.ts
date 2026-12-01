@@ -186,6 +186,7 @@ describe("boot", () => {
     STRIPE_PRICE_PRO_MONTHLY: "p1",
     STRIPE_PRICE_PRO_YEARLY: "p2",
     STRIPE_PRICE_ONE_TIME: "p3",
+    STRIPE_WEBHOOK_SECRET: "whsec_x",
   };
 
   it("refuses NODE_ENV=production with the console adapter", () => {

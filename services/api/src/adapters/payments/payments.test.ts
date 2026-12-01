@@ -79,6 +79,7 @@ describe("payments env", () => {
   });
   it("requires the key and every price id when stripe is selected", () => {
     expect(() => loadEnv({ ...base, PAYMENTS_ADAPTER: "stripe" })).toThrow(/STRIPE_SECRET_KEY/);
+    expect(() => loadEnv({ ...base, PAYMENTS_ADAPTER: "stripe" })).toThrow(/STRIPE_WEBHOOK_SECRET/);
     expect(() =>
       loadEnv({ ...base, PAYMENTS_ADAPTER: "stripe", STRIPE_SECRET_KEY: "sk_test_x" }),
     ).toThrow(/STRIPE_PRICE_PRO_MONTHLY/);
@@ -90,6 +91,7 @@ describe("payments env", () => {
         STRIPE_PRICE_PRO_MONTHLY: "p1",
         STRIPE_PRICE_PRO_YEARLY: "p2",
         STRIPE_PRICE_ONE_TIME: "p3",
+        STRIPE_WEBHOOK_SECRET: "whsec_x",
       }).PAYMENTS_ADAPTER,
     ).toBe("stripe");
   });
