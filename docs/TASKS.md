@@ -4955,6 +4955,31 @@ Ref: supastarter (study): auth, mail, organizations.
       notes on `Retries:` and the runtime budget. For the owner: the `/task` step 6 edit in
       (f), and the PRD §2.3 "IP cap hit: 429" and §7 0.7 amendments.
   - Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green.
+  - Review: approved 2026-12-01 (verify passes; no runtime criterion)
+    - Checked: every `[must]` line in Phase 2 (`:2674-4714`) against the retry's step 3 list;
+      the product count (`git diff --shortstat` with the logged paths and excludes = 6612,
+      reproduced); `jobs.service.ts:109-110` (`updateQueue`); `playwright.config.mts:43-47`
+      against PRD `:423` ("both dev servers ... not a build"): the drift is real. Both
+      first-return `[must]`s are fixed, and so are all three Spec minors and the Standards
+      minor (`docs/STANDARDS.md:49-54`).
+    - Process: the builder left retry 2 uncommitted. The checker committed it unchanged
+      (a48a78d) before this review, so the history keeps the builder's work separate.
+    - Spec:
+      - [minor] Step 3 misses one `[must]` by line: 2.4a `:3119` (PRD §3.5 docs citation).
+        The log cites it as "2.4a `:3105` area", but `:3105` is the cookie leak. Its decision
+        (the docs-citation line) covers it. The phase has 22 `[must]` lines, not 21. The first
+        return said 21 and the retry repeated the number without counting.
+        **Recurs:** 1.G's approval had the same kind of gap (`:2652`).
+      - [minor] The 2.5 race (`:3608`): "red before green is the method change that would
+        have shown it" is not right. A cap test seen red without the cap code still passes
+        sequentially once the code is back. The race showed only under concurrent sends. The
+        decision itself ("nothing", fixed once) is fine without that reason.
+      - [minor] Gate-level repeat with no decision: this is the third gate in a row returned
+        for an incomplete step 3 (0.G, 1.G, 2.G first attempt). The first return suggested a
+        mechanical form: grep the phase's `[must]` line numbers against the gate log. Step 3
+        asks for a decision on any repeat; this one has none. For the owner at sign-off.
+    - Standards: no findings. The sharpened docs-citation line is one judgement and names
+      the card it binds (3.5).
 
 # Phase 3: Modules, settings and Google sign-in
 
