@@ -5219,7 +5219,7 @@ Ref: supastarter (study): payments, storage, AI.
   (owner and admin allowed, member refused), a Pro checkout refused when a seeded active
   subscription exists, a second one-time checkout by the same org not refused, and the
   org isolation test for purchases.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-12-01: blocked, waiting for: permission to run `pnpm --filter @qlastakit/api add
@@ -5319,6 +5319,28 @@ Ref: supastarter (study): payments, storage, AI.
     checked before checkout and listing, the plan validated against the config, no redirect
     URL taken from the request, `organization_id` not null, purchases keyed by unique session
     and subscription ids with upserts.
+  - 2026-12-01 retry: done. Fixed every `[must]` and `[minor]` of the return.
+    Spec: `getBilling` is now owner and admin only (`forbidden` for a member), per PRD §2.3;
+    the "any member may read" test became "owner and admin read, member refused with
+    forbidden". `getBilling` and `currentPlan` share `planOf`, and `currentPlan` has an API
+    test (free, pro on trialing, free on canceled). `PurchaseEvent` ties `planId` to `kind`
+    (one_time takes only `one_time`; a subscription takes only the two Pro ids). The core
+    `recordPurchase` unit tests cover refusals only; its idempotent behaviour is proven in the
+    API suite (`billing.api.test.ts`, "is idempotent"), which is what the card's "unit tests"
+    rests on. Standards: the bad-body test is split in two: the two bad bodies assert 400
+    `validation_error`, and a core test asserts `CheckoutInput` drops `successUrl` (the
+    Stripe adapter test already pins `success_url`). `requireOrgRole` takes a `Role` union
+    instead of strings. The Stripe SDK calls still cite the installed types, not fetched docs.
+    Red runs (each break reverted, tree matches the intended diff): removing the role arg in
+    `getBilling`, making `currentPlan` return "free", widening `PurchaseEvent` one_time
+    `planId` and making `CheckoutInput` a loose object failed exactly the four tests that
+    cover them (read-role test, currentPlan test, the one_time/pro_monthly refusal case,
+    the successUrl-dropped test). In the adapter, changing `success_url`, forcing
+    `mode: "subscription"` and dropping the idempotency key failed the three Stripe adapter
+    tests; disabling the stripe-keys check and the production-fake check in `env.ts` failed
+    the two payments env tests; replacing both `validation_error` throws in the service with a
+    return failed 12 of 14 core tests. The fake adapter test was not run red.
+    No new stubs. Wish: a shared "join org with role" test helper (still inline).
 
 ## 3.1b Stripe webhooks
 - Read: PRD §2.4, §3.3

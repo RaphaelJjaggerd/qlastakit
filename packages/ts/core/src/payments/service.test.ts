@@ -2,7 +2,7 @@ import type { Db } from "@qlastakit/db";
 import { describe, expect, it } from "vitest";
 import { CodedError } from "../errors";
 import type { PaymentsAdapter } from "./adapter";
-import { PLANS } from "./schema";
+import { CheckoutInput, PLANS } from "./schema";
 import { createCheckout, recordPurchase } from "./service";
 
 // Validation runs before the database is touched, so a stub that throws is enough.
@@ -31,6 +31,13 @@ describe("createCheckout", () => {
   );
 });
 
+describe("CheckoutInput", () => {
+  it("drops a successUrl: the redirect URL never comes from the request", () => {
+    const parsed = CheckoutInput.parse({ planId: "pro_monthly", successUrl: "https://evil.test" });
+    expect(parsed).toEqual({ planId: "pro_monthly" });
+  });
+});
+
 describe("recordPurchase", () => {
   const org = "11111111-1111-4111-8111-111111111111";
   it.each([
@@ -46,6 +53,15 @@ describe("recordPurchase", () => {
       status: "bogus",
     },
     { kind: "one_time", organizationId: "not-a-uuid", planId: "one_time", checkoutSessionId: "cs" },
+    // planId must match the kind.
+    {
+      kind: "subscription",
+      organizationId: org,
+      planId: "one_time",
+      subscriptionId: "sub_1",
+      status: "active",
+    },
+    { kind: "one_time", organizationId: org, planId: "pro_monthly", checkoutSessionId: "cs_1" },
   ])("rejects bad event %j with validation_error", async (event) => {
     expect(await code(recordPurchase(db, event))).toBe("validation_error");
   });

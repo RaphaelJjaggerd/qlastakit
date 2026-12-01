@@ -88,13 +88,13 @@ export const PurchaseEvent = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("one_time"),
     organizationId: z.string().uuid(),
-    planId: PlanId,
+    planId: z.literal("one_time"),
     checkoutSessionId: z.string().min(1),
   }),
   z.object({
     kind: z.literal("subscription"),
     organizationId: z.string().uuid(),
-    planId: PlanId,
+    planId: z.enum(["pro_monthly", "pro_yearly"]),
     subscriptionId: z.string().min(1),
     status: SubscriptionStatus,
   }),

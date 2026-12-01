@@ -3,7 +3,7 @@
 import { organization, purchases, stripeCustomers, type Db } from "@qlastakit/db";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { CodedError } from "../errors";
-import { requireOrg, requireOrgRole, type OrgContext } from "../org";
+import { requireOrgRole, type OrgContext, type Role } from "../org";
 import type { PaymentsAdapter } from "./adapter";
 import {
   type Billing,
@@ -17,7 +17,8 @@ import {
 // Stripe statuses that count as Pro (PRD 2.4).
 const PRO_STATUSES = ["active", "trialing", "past_due"];
 
-const CHECKOUT_ROLES = ["owner", "admin"];
+// Billing is for owners and admins (PRD 2.3); a member uses the product.
+const BILLING_ROLES: readonly Role[] = ["owner", "admin"];
 
 async function hasProSubscription(db: Db, orgId: string): Promise<boolean> {
   const [row] = await db
@@ -34,10 +35,14 @@ async function hasProSubscription(db: Db, orgId: string): Promise<boolean> {
   return row !== undefined;
 }
 
+async function planOf(db: Db, orgId: string): Promise<"free" | "pro"> {
+  return (await hasProSubscription(db, orgId)) ? "pro" : "free";
+}
+
 /** The org's current plan: Pro while a subscription is active, trialing or past due. v1 gates nothing with it. */
 export async function currentPlan(db: Db, ctx: OrgContext): Promise<"free" | "pro"> {
-  const orgId = await requireOrg(db, ctx);
-  return (await hasProSubscription(db, orgId)) ? "pro" : "free";
+  const { orgId } = await requireOrgRole(db, ctx);
+  return planOf(db, orgId);
 }
 
 function toPurchase(row: typeof purchases.$inferSelect): Purchase {
@@ -50,16 +55,16 @@ function toPurchase(row: typeof purchases.$inferSelect): Purchase {
   };
 }
 
-/** Plans, the org's current plan and every purchase row, newest first. Any member may read. */
+/** Plans, the org's current plan and every purchase row, newest first. Owners and admins only (PRD 2.3). */
 export async function getBilling(db: Db, ctx: OrgContext): Promise<Billing> {
-  const orgId = await requireOrg(db, ctx);
+  const { orgId } = await requireOrgRole(db, ctx, BILLING_ROLES);
   const rows = await db
     .select()
     .from(purchases)
     .where(eq(purchases.organizationId, orgId))
     .orderBy(desc(purchases.createdAt));
   return {
-    currentPlan: (await hasProSubscription(db, orgId)) ? "pro" : "free",
+    currentPlan: await planOf(db, orgId),
     plans: [...PLANS],
     purchases: rows.map(toPurchase),
   };
@@ -106,7 +111,7 @@ export async function createCheckout(
 ): Promise<CheckoutResult> {
   const parsed = CheckoutInput.safeParse(input);
   if (!parsed.success) throw new CodedError("validation_error", "Invalid checkout request");
-  const { orgId } = await requireOrgRole(db, ctx, CHECKOUT_ROLES);
+  const { orgId } = await requireOrgRole(db, ctx, BILLING_ROLES);
   const plan = PLANS.find((p) => p.id === parsed.data.planId);
   if (!plan) throw new CodedError("validation_error", "Unknown plan");
   // Only Pro is refused when already subscribed; the one-time product can be bought again.

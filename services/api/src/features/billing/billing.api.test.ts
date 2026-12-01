@@ -2,7 +2,7 @@
 // repeat one-time purchases and org isolation. Purchases are seeded through core's
 // recordPurchase, the same function the webhook jobs call (3.1b).
 import { createDb, type Db } from "@qlastakit/db";
-import { recordPurchase } from "@qlastakit/core";
+import { currentPlan, recordPurchase } from "@qlastakit/core";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -90,10 +90,15 @@ describe("checkout", () => {
     expect((await checkout(member, "one_time")).status).toBe(403);
   });
 
-  it("lets a member read the billing page", async () => {
-    const { orgId } = await ownerOfNewOrg("read-org");
+  it("lets an owner and an admin read billing and refuses a member with forbidden", async () => {
+    const { cookie, orgId } = await ownerOfNewOrg("read-org");
+    const admin = await joinAs(orgId, "admin");
     const member = await joinAs(orgId, "member");
-    expect((await billing(member)).status).toBe(200);
+    expect((await billing(cookie)).status).toBe(200);
+    expect((await billing(admin)).status).toBe(200);
+    const refused = await billing(member);
+    expect(refused.status).toBe(403);
+    expect(await errorCode(refused)).toBe("forbidden");
   });
 
   it("refuses Pro with already_subscribed when an active subscription is seeded", async () => {
@@ -121,23 +126,13 @@ describe("checkout", () => {
     expect((await checkout(cookie, "one_time")).status).toBe(201);
   });
 
-  it.each([
-    {},
-    { planId: "enterprise" },
-    { planId: "pro_monthly", successUrl: "https://evil.test" },
-  ])(
-    "answers validation_error to a bad body, never reading a redirect URL from it: %j",
+  it.each([{}, { planId: "enterprise" }])(
+    "answers validation_error to the bad body %j",
     async (body) => {
       const { cookie } = await ownerOfNewOrg("bad-body");
       const res = await postAuthed(app.baseUrl, cookie, "/billing/checkout", body);
-      // An extra key is ignored (the URL still comes from the adapter); a bad plan is refused.
-      if ("successUrl" in body) {
-        expect(res.status).toBe(201);
-        expect(((await res.json()) as { url: string }).url).not.toContain("evil.test");
-      } else {
-        expect(res.status).toBe(400);
-        expect(await errorCode(res)).toBe("validation_error");
-      }
+      expect(res.status).toBe(400);
+      expect(await errorCode(res)).toBe("validation_error");
     },
   );
 
@@ -197,6 +192,23 @@ describe("billing data", () => {
     expect((await checkout(b.cookie, "pro_monthly")).status).toBe(201);
     const forA = (await (await billing(a.cookie)).json()) as { purchases: unknown[] };
     expect(forA.purchases).toHaveLength(2);
+  });
+
+  it("currentPlan is free, pro once a subscription is trialing, free again once canceled", async () => {
+    const { orgId, email } = await ownerOfNewOrg("plan-org");
+    const [u] = await sql<{ id: string }[]>`select id from "user" where email = ${email}`;
+    const ctx = { userId: u!.id, orgId };
+    expect(await currentPlan(db, ctx)).toBe("free");
+    const sub = {
+      kind: "subscription",
+      organizationId: orgId,
+      planId: "pro_monthly",
+      subscriptionId: `sub_${randomUUID()}`,
+    } as const;
+    await recordPurchase(db, { ...sub, status: "trialing" });
+    expect(await currentPlan(db, ctx)).toBe("pro");
+    await recordPurchase(db, { ...sub, status: "canceled" });
+    expect(await currentPlan(db, ctx)).toBe("free");
   });
 
   it("refuses a session whose user is no longer a member, with not_a_member", async () => {
