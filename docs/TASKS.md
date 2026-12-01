@@ -5016,6 +5016,30 @@ Ref: supastarter (study): payments, storage, AI.
     cards: 3.1b needs idempotent webhooks keyed on event/session id; 3.1a Purchase needs a
     one-owner CHECK; 3.2/3.4/3.5 need membership checks, key-scoped signed URLs and
     server-side chat persistence.
+  - Review: approved 2026-12-01 (verify passes; no runtime criterion). Spec: the report
+    covers payments types, Stripe adapter, Purchase model, storage and AI; no verdict needs
+    the owner. The checker re-read the cited lines in `types.ts`, `stripe/index.ts`,
+    `schema.prisma`, `payments/router.ts`, `uploads.ts`, `s3/index.ts`, `ai.ts`,
+    `lemonsqueezy/index.ts` and `organization.ts`. All but one claim hold.
+    - [minor] Standards (claims): `docs/references/supastarter.md:83` says seat sync is "not
+      hooked on member removal". It is: `packages/auth/auth.ts:71-78` calls it on
+      `/organization/remove-member`, and the same report's earlier section (`:42`) already
+      says so. Only leave is missing. The Ideas line (`:64`) cites
+      `organization.ts` for the hook, which lives in `auth.ts:62-78`. Low impact because v1
+      has no seats (PRD has no seat pricing). This is the repeat behind the "claims only
+      what the code does" standard. Here it comes from a scout report that was not re-read.
+    - [minor] Spec: the "Where to look" row for storage says "Signed upload and download
+      URLs". The report covers only upload. Not covered: `s3/index.ts:72-87` `getSignedUrl`
+      (download), whose `return getS3SignedUrl(...)` has no `await`, so the `try/catch`
+      never catches a rejection. 3.4 should read it.
+    - [minor] Spec: the report lists `customer.subscription.created` among the events that
+      matter, but PRD 3.1b names `checkout.session.completed`, `updated` and `deleted`. The
+      report should flag this difference for 3.1b to settle against current Stripe docs. In
+      supastarter the row is written on `created`, and `completed` skips subscription mode
+      (`stripe/index.ts:159-161`).
+    - [minor] `types.ts:36-40` `PaymentProvider` has only checkout, portal and webhook.
+      Seats and invoices are separate exports, not part of the contract the report
+      describes as five methods.
 
 ## 3.0a Env keys listed in .env.example
 - Read: PRD §2.5
