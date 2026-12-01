@@ -5381,8 +5381,8 @@ Ref: supastarter (study): payments, storage, AI.
   `customer.subscription.deleted` (confirm in current Stripe docs).
 - Done when: API tests with signed webhook fixtures pass, the same event delivered twice
   changes nothing, and two completed one-time checkouts make two rows.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-12-01: done. Built: `POST /api/webhooks/stripe` (`features/webhooks`, left out of the
     spec; Express raw body mounted for that route before `express.json()`), which verifies the
@@ -5412,6 +5412,76 @@ Ref: supastarter (study): payments, storage, AI.
     Stubs: none. Wishes: Stripe does not guarantee event order, and an old `updated` arriving
     after `deleted` would revive a canceled row; guarding that needs an event timestamp column
     or a re-fetch of the subscription, left open (card for the gate to weigh).
+  - Review: returned 2026-12-01. `scripts/verify.sh` passes (typecheck, lint, every check,
+    tests, contract). No runtime criterion. The checker's own red runs (one probe, reverted,
+    tree clean): in `webhook.ts` a fixed `checkoutSessionId` per org, `deleted` ignored, a
+    stand-in org for a subscription with no metadata, the `!secret` guard removed and, on a
+    bad signature, the event queued before the 400; `STRIPE_WEBHOOK_SECRET` dropped from the
+    stripe keys in `env.ts`. `vitest run` on the webhooks feature and the payments adapter
+    then failed exactly four tests (two rows, created/updated/deleted, not-ours/other types,
+    the payments env test) and passed the signature test and "without a secret" (see below).
+    The card's three done criteria are met by code and tests: signed fixtures, the same event
+    twice gives one row and one job (the log's red run), two sessions give two rows.
+    Spec:
+    - [must] `services/api/src/adapters/payments/webhook.ts:44-47`: the card says "confirm in
+      current Stripe docs", and the log says the checkout fulfillment page was not fetched.
+      The checker fetched it (https://docs.stripe.com/checkout/fulfillment, full-page
+      variant): "Delayed payment methods generate a checkout.session.async_payment_succeeded
+      event when payment succeeds later", its handler fulfils on that event too, and it checks
+      `payment_status != 'unpaid'`. 3.1a's checkout sets no `payment_method_types`
+      (`adapter.ts:43`), so a delayed method can be offered: the buyer pays and no row is
+      ever written, since `completed` arrives with `payment_status: "unpaid"` and
+      `async_payment_succeeded` is not handled. `no_payment_required` (a 100% promotion code)
+      is dropped too. Handle `checkout.session.async_payment_succeeded` through the same
+      mapping, accept every status but `unpaid`, and add a signed-fixture test for each; or,
+      if you restrict checkout to immediate methods instead, log that decision with its reason
+      and test it in the adapter.
+    - [must] `webhook.ts:61-68`: a subscription event takes `planId` from the metadata 3.1a set
+      at checkout. PRD §2.4 Plans names the interval switch as one of the reasons for two Pro
+      plans, and 3.2 does it in the customer portal. The portal changes the subscription's
+      price, not its metadata, so the `customer.subscription.updated` after a monthly-to-yearly
+      switch writes `pro_monthly` again (`recordPurchase` overwrites `plan_id` on conflict,
+      `service.ts:158`), and the billing endpoint lists the wrong plan. Map the plan from the
+      subscription item's price id against the env price ids (the adapter already has them,
+      `adapter.ts:76-80`), keep metadata for the org, and add an `updated` fixture whose price
+      is the yearly one while its metadata still says monthly. The log does not name
+      plan-from-metadata as a decision.
+    Standards:
+    - [must] `services/api/src/features/webhooks/webhooks.api.test.ts:86-97`: the test is named
+      "... and records nothing", and its comment says the valid delivery afterwards "proves the
+      refusals were the only reason nothing was recorded". It does not. The valid delivery
+      sends the same event (same `evt_` id, same `cs_` id), so a refused delivery that had
+      queued would be deduped by the job id and by the session id, and the row count would
+      still be 1. Seen: the checker's probe queued the job on a bad signature before answering
+      400, and the test stayed green. Assert no row and no `stripe-event` job after the three
+      refusals (e.g. after a request that is known to have been worked), or deliver a
+      different event afterwards. Same failure as 3.1a's first return (a name and comment that
+      claim what the test cannot see go red), and 1.5, 1.6, 2.4a, 2.4b before it.
+    - [must] `webhooks.api.test.ts:5`: `import Stripe from "stripe"` in `features/`. STANDARDS:
+      "Core and features never import a vendor's types or SDK ... A vendor type outside its
+      adapter is a review [must]"; this is the only vendor import under `features/`. Sign the
+      fixtures with a helper the payments adapter exports (it already owns the SDK), or with
+      `node:crypto` HMAC in the test.
+    - [minor] Red runs: the log names three tests run red and says four webhook tests and the
+      env test were not. The checker ran those red above: four went red. "Refuses every
+      delivery when STRIPE_WEBHOOK_SECRET is unset" stays green with the `!secret` guard
+      removed (`webhook.ts:30`): the SDK refuses an empty secret itself, so the test proves the
+      behaviour but not the guard. The red-run line has now been incomplete at close on 2.7,
+      2.8b, 2.10, 2.11, 3.1a (twice) and 3.1b; the 3.G gate should turn it into a check.
+    - [minor] `services/api/src/features/webhooks/webhooks.module.ts:19`: the webhook feature
+      imports `jobIdForKey` from the email adapter. It is a jobs helper (event id to job id);
+      move it to `jobs/` so payments does not depend on email.
+    - [minor] The log says Stripe's subscription-webhooks and signature pages were fetched but
+      gives no URLs. STANDARDS asks a library call to cite the page fetched; name the URLs.
+    - [minor] `webhooks.module.ts:52-54`: the job id from the event id makes every Stripe
+      redelivery a no-op, including after the job has failed all its retries (about 35 s at
+      the defaults). A database outage in that window loses the event for good, though
+      `recordPurchase` is already idempotent per row. Weigh it with the ordering wish (an event
+      timestamp guard would let a redelivery re-queue safely), and log the choice.
+    Reference (study mode, nothing copied): the events match the reference's list plus the
+    logged `created`; every defect `docs/references/supastarter.md` lists for the webhook is
+    avoided (verified with `constructEvent` over the raw body, idempotent writes, `deleted`
+    on a missing row upserts instead of throwing, 200 for events not used).
 
 ## 3.2 Billing page
 - Precondition (human): Stripe test-mode keys and prices exist and their IDs are in the
