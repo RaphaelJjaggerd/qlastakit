@@ -5556,9 +5556,13 @@ Ref: supastarter (study): payments, storage, AI.
 - Sign-off (owner, after close): a test-card checkout, the one-time purchase, the
   interval switch and cancel update the page (hosted Stripe pages, with the Stripe CLI
   forwarding).
-- Status: todo
+- Status: blocked
 - Retries: 0
 - Log:
+  - 2026-12-01: blocked, waiting for: human precondition (Stripe test-mode keys and
+    prices in the local env, Stripe CLI installed for webhook forwarding, test-mode
+    customer portal allowing the two Pro prices to switch and cancel). No dated
+    sign-off line in this Log.
 
 ## 3.3 Settings
 - Read: PRD §2.3, §3.4
