@@ -5511,6 +5511,38 @@ Ref: supastarter (study): payments, storage, AI.
     red-run: the `no_payment_required` half of the delayed test, the `!secret` guard (the
     SDK refuses an empty secret itself, as the checker found). Not run against real Stripe.
     `scripts/verify.sh` passes.
+  - Review: approved 2026-12-01 (retry 1). `scripts/verify.sh` passes (typecheck, lint, every
+    check, tests, contract up to date). No runtime criterion. The checker's own red runs (each
+    reverted, tree clean): `payment_status !== "paid"` in `webhook.ts:54` failed only the
+    delayed test, at its `no_payment_required` wait (`webhooks.api.test.ts:182`), the half the
+    log did not run red; `planId: meta.planId` failed only the price-switch test (`:235`);
+    queueing the event's job before the 400 failed the signature test on the job count
+    (`:131`). Spec: all four returned `[must]`s are fixed in code and tests.
+    `async_payment_succeeded` shares the `completed` mapping, and only `unpaid` is skipped. The
+    subscription plan comes from the item's price id, with the metadata as fallback. The
+    refusal test asserts no job and no row before the valid delivery. The test file signs with
+    `node:crypto`, and no vendor import is left under `features/`. The card's three done
+    criteria still hold (signed fixtures, the same event twice gives one row and one job, two
+    sessions give two rows). The redelivery-after-retries choice and the event-order wish are
+    logged for 3.G.
+    Standards:
+    - [minor] `services/api/src/features/webhooks/webhooks.module.ts:91-98` and
+      `adapters/payments/adapter.ts:76-80` build the same plan-to-env-price record twice. Let
+      the payments adapter export one `pricesFromEnv(env)` and use it in both places.
+    - [minor] `webhooks.module.ts:96` passes `one_time` into `PRICE_IDS`, but `webhook.ts:75`
+      only looks up the two Pro plans, so `STRIPE_PRICE_ONE_TIME` is threaded into the webhook
+      module for nothing. The `prices: PriceIds = {}` default (`webhook.ts:32`) has no caller
+      that omits it either. Possible speculative generality; drop both.
+    - [minor] Red runs: the log says the `no_payment_required` half was not run red. The
+      checker ran it above, and it goes red. This is the seventh card in a row closed with
+      an incomplete red-run line (see the 3.1b return). The 3.G gate should turn it into a
+      check.
+    - [minor] The retry entry names the first entry's doc URLs "as best I can say". That is
+      honest but unverified. The comment at `webhook.ts:72-73` ("the customer portal changes
+      the price, not the metadata") rests on the previous review, not on a page this card
+      fetched. Next card that touches the portal (3.2): fetch the portal docs and cite the URL.
+    Reference (study mode, nothing copied): nothing in the retry departs from the reference
+    notes in the first review.
 
 ## 3.2 Billing page
 - Precondition (human): Stripe test-mode keys and prices exist and their IDs are in the
