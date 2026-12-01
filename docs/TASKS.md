@@ -5088,8 +5088,8 @@ Ref: supastarter (study): payments, storage, AI.
   2.8b); nothing else in Phase 3 owns it.
 - Done when: runtime: removing a member who is signed in elsewhere leaves that session on a
   working page after its next request; a web test covers the branch, seen red first.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-12-01: done. Built: `apps/web/src/not-a-member.ts` (`isNotAMember`,
     `createNotAMemberHandler`), wired into the router's `QueryCache` and `MutationCache`
@@ -5104,6 +5104,44 @@ Ref: supastarter (study): payments, storage, AI.
     recover) was not run in a browser; `organization.list` returning `personal` at runtime
     was not checked (only that the type allows it). Added card 3.0c for that. Wishes: a
     two-session helper in the smoke harness.
+  - Review: returned 2026-12-01. `scripts/verify.sh` passes. The reviewer did not run the
+    runtime criterion either (no `scripts/smoke.sh`, API and web not running; a two-session
+    run with an invite is 3.0c's harness work).
+    Spec:
+    - [must] The done criterion "runtime: removing a member who is signed in elsewhere leaves
+      that session on a working page after its next request" was not run, and the card was
+      closed `done` anyway. STANDARDS: a card whose done criterion is a runtime run is not
+      closed `done` unless the log names that run and its result; otherwise it is `blocked`.
+      Adding card 3.0c does not discharge 3.0b's criterion; it moves it without an owner
+      decision. Run it (or build 3.0c's two-session smoke first and run that) and log the
+      run and its result, or set the card `blocked`. Recurring: 2.6b, 2.8a, 2.8b and now
+      3.0b, after the standard was written; the phase gate should make it a check.
+    - [must] "A web test covers the branch, seen red first": the tests cover only the handler
+      factory (`apps/web/src/not-a-member.test.ts`). Nothing tests the two pieces the app
+      depends on. (1) The wiring in `apps/web/src/router.tsx:15-19`: deleting both `onError`
+      lines leaves every test green. `getRouter(sessionFor(...))` is already used in
+      `shell/shell.test.tsx:37`, so a router test whose query rejects with the `not_a_member`
+      body and sees `activatePersonalOrganization` and reload called is in reach. (2)
+      `activatePersonalOrganization` in `apps/web/src/session.ts:158-164` (list, find
+      `personal: true`, setActive). `session.test.ts:26-36` already drives
+      `createAuthSession` with a fake `fetch`; a case there shows whether `personal`
+      survives the client's parse, which the log says was not checked. The red shown
+      ("module missing") is an import failure, not a red against the behaviour: show each
+      new test red against the old wiring or session code.
+    - [minor] `apps/web/src/not-a-member.ts:26-30`: `running` is never reset. After a failed
+      activation (false) the handler is inert for the page's life; if
+      `activatePersonalOrganization` rejects (a network error in `organization.list`), the
+      rejection is discarded by `void` in `router.tsx`, surfaces as an unhandled rejection,
+      and also latches. Decide whether a later `not_a_member` may retry, and log the decision.
+    - [minor] The card's Build text says "switch to another organization of theirs or show
+      the create-organization screen"; the code follows PRD §3.2 (set the personal org
+      active, reload), which is right since the PRD wins. Log it as a card/PRD difference
+      taken, not only as "Per PRD 3.2".
+    Standards:
+    - No findings. The comment "thrown as is by the generated client" holds
+      (`contracts/clients/ts/src/gen/client/client.gen.ts:198`, `throwOnError: true` in the
+      query options); a failed activation leaves the page's own `notes.error` text, not a
+      raw error.
 
 ## 3.0c Smoke: removed member recovers
 - Read: PRD §3.2
