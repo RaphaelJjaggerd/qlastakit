@@ -5381,7 +5381,7 @@ Ref: supastarter (study): payments, storage, AI.
   `customer.subscription.deleted` (confirm in current Stripe docs).
 - Done when: API tests with signed webhook fixtures pass, the same event delivered twice
   changes nothing, and two completed one-time checkouts make two rows.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-12-01: done. Built: `POST /api/webhooks/stripe` (`features/webhooks`, left out of the
@@ -5482,6 +5482,35 @@ Ref: supastarter (study): payments, storage, AI.
     logged `created`; every defect `docs/references/supastarter.md` lists for the webhook is
     avoided (verified with `constructEvent` over the raw body, idempotent writes, `deleted`
     on a missing row upserts instead of throwing, 200 for events not used).
+  - 2026-12-01: retry, done. Every `[must]` fixed. (1) `checkout.session.async_payment_succeeded`
+    goes through the same mapping as `completed`, and any `payment_status` but `unpaid` is
+    recorded (so `no_payment_required` too); two signed-fixture tests (unpaid completed then
+    async succeeded gives one row; a no_payment_required completed gives a row). I did not
+    restrict checkout to immediate methods. The checker's fetch of
+    https://docs.stripe.com/checkout/fulfillment is taken from the review; I did not fetch it.
+    (2) A subscription's plan comes from the first item's price id matched against the env
+    price ids (`WebhooksModule.forRoot` passes them to `parseStripeWebhook`); metadata still
+    gives the org and is the plan fallback for an unknown price. Test: created at the monthly
+    price, then `updated` at the yearly price with metadata still `pro_monthly`, gives
+    `pro_yearly` on one row. (3) The signature test now asserts no `stripe-event` job (by the
+    id derived from the event id) and no row after the three refusals, before the valid
+    delivery, which then queues the job. (4) The test file no longer imports `stripe`; it signs
+    with `node:crypto` HMAC in Stripe's documented `t=,v1=` scheme. Minors: `jobIdForKey`
+    moved to `jobs/job-id.ts` (email and webhooks import it from there); the Stripe doc URLs
+    named in the first entry are https://docs.stripe.com/billing/subscriptions/webhooks and
+    https://docs.stripe.com/webhooks (signature checking), as best I can say from that
+    entry, which did not list them. Decision on the redelivery-after-retries minor: left as
+    is. The job id from the event id keeps a redelivery a no-op even after the job exhausted
+    its retries (about 35 s); the loss needs a database outage longer than that, and the fix
+    (an event timestamp guard so a redelivery can re-queue) belongs with the ordering wish
+    below. Wish (open, for the 3.G gate): an event-order guard (timestamp column or
+    re-fetching the subscription) covering both the stale `updated` after `deleted` and
+    safe re-queue. Red runs this retry (breaks reverted, tree otherwise clean): dropping
+    the price mapping plus unhandling `async_payment_succeeded` failed exactly the two new
+    tests; queueing the job before the 400 failed the signature test on the job count. Not
+    red-run: the `no_payment_required` half of the delayed test, the `!secret` guard (the
+    SDK refuses an empty secret itself, as the checker found). Not run against real Stripe.
+    `scripts/verify.sh` passes.
 
 ## 3.2 Billing page
 - Precondition (human): Stripe test-mode keys and prices exist and their IDs are in the

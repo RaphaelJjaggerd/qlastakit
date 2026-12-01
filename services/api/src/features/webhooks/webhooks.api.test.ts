@@ -1,8 +1,8 @@
 // Stripe webhooks (PRD 3.3): signed fixtures posted to the real endpoint. The job runs in the
-// app's own worker, so tests wait for the rows. Signing uses Stripe's own test-header helper.
-import { randomUUID } from "node:crypto";
+// app's own worker, so tests wait for the rows. Signing is Stripe's documented scheme
+// (`t=<unix>,v1=<HMAC-SHA256 of "<t>.<payload>">`), done here with node:crypto.
+import { createHmac, randomUUID } from "node:crypto";
 import postgres from "postgres";
-import Stripe from "stripe";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createOrg, postAuthed, signUpUser } from "../../../test/auth";
 import { startApp } from "../../../test/harness";
@@ -10,14 +10,29 @@ import { testUrl } from "../../../test/urls";
 import { waitFor } from "../../../test/wait";
 import { createApp } from "../../app";
 import { loadEnv } from "../../env";
+import { jobIdForKey } from "../../jobs/job-id";
 
 const SECRET = "whsec_test_secret_for_webhook_tests";
+const PRICE_MONTHLY = "price_test_monthly";
+const PRICE_YEARLY = "price_test_yearly";
 let app: Awaited<ReturnType<typeof startApp>>;
 const sql = postgres(testUrl, { max: 1, onnotice: () => {} });
-const signer = new Stripe("sk_test_signer_only");
+
+function sign(payload: string, secret: string) {
+  const t = Math.floor(Date.now() / 1000);
+  const v1 = createHmac("sha256", secret).update(`${t}.${payload}`).digest("hex");
+  return `t=${t},v1=${v1}`;
+}
 
 beforeAll(async () => {
-  app = await startApp({ env: loadEnv({ ...process.env, STRIPE_WEBHOOK_SECRET: SECRET }) });
+  app = await startApp({
+    env: loadEnv({
+      ...process.env,
+      STRIPE_WEBHOOK_SECRET: SECRET,
+      STRIPE_PRICE_PRO_MONTHLY: PRICE_MONTHLY,
+      STRIPE_PRICE_PRO_YEARLY: PRICE_YEARLY,
+    }),
+  });
 });
 afterAll(async () => {
   await app.close();
@@ -37,13 +52,18 @@ function post(payload: string, header?: string) {
 // Signs `payload` with the secret and delivers it.
 function deliver(event: object, secret = SECRET) {
   const payload = JSON.stringify(event);
-  return post(payload, signer.webhooks.generateTestHeaderString({ payload, secret }));
+  return post(payload, sign(payload, secret));
 }
 
-const sessionEvent = (id: string, orgId: string, extra: object = {}) => ({
+const sessionEvent = (
+  id: string,
+  orgId: string,
+  extra: object = {},
+  type = "checkout.session.completed",
+) => ({
   id: `evt_${id}`,
   object: "event",
-  type: "checkout.session.completed",
+  type,
   data: {
     object: {
       id: `cs_${id}`,
@@ -55,7 +75,14 @@ const sessionEvent = (id: string, orgId: string, extra: object = {}) => ({
     },
   },
 });
-const subEvent = (type: string, evt: string, sub: string, orgId: string, status: string) => ({
+const subEvent = (
+  type: string,
+  evt: string,
+  sub: string,
+  orgId: string,
+  status: string,
+  priceId = PRICE_MONTHLY,
+) => ({
   id: `evt_${evt}`,
   object: "event",
   type,
@@ -64,6 +91,8 @@ const subEvent = (type: string, evt: string, sub: string, orgId: string, status:
       id: sub,
       object: "subscription",
       status,
+      items: { data: [{ price: { id: priceId } }] },
+      // The metadata is what checkout set; the portal never changes it.
       metadata: { organizationId: orgId, planId: "pro_monthly" },
     },
   },
@@ -80,20 +109,30 @@ async function ownerOfNewOrg(name: string) {
 }
 
 const rowsOf = (orgId: string) =>
-  sql<{ kind: string; status: string | null }[]>`
-    select kind, status from purchases where organization_id = ${orgId} order by created_at`;
+  sql<{ kind: string; status: string | null; plan_id: string }[]>`
+    select kind, status, plan_id from purchases where organization_id = ${orgId} order by created_at`;
+const jobsFor = async (eventId: string) => {
+  const [r] = await sql<{ n: number }[]>`
+    select count(*)::int as n from pgboss.job
+    where name = 'stripe-event' and id = ${jobIdForKey(`stripe-event:${eventId}`)}`;
+  return r!.n;
+};
 
 describe("signature", () => {
-  it("answers 400 to a wrong signature, a missing one and a tampered body, and records nothing", async () => {
+  it("answers 400 to a wrong signature, a missing one and a tampered body, and queues and records nothing", async () => {
     const { orgId } = await ownerOfNewOrg("sig-org");
     const event = sessionEvent(randomUUID(), orgId);
-    expect((await deliver(event, "whsec_someone_else")).status).toBe(400);
-    expect((await post(JSON.stringify(event))).status).toBe(400);
     const payload = JSON.stringify(event);
-    const header = signer.webhooks.generateTestHeaderString({ payload, secret: SECRET });
-    expect((await post(payload.replace("paid", "pAid"), header)).status).toBe(400);
-    // A valid delivery afterwards proves the refusals were the only reason nothing was recorded.
+    expect((await deliver(event, "whsec_someone_else")).status).toBe(400);
+    expect((await post(payload)).status).toBe(400);
+    expect((await post(payload.replace("paid", "pAid"), sign(payload, SECRET))).status).toBe(400);
+    // The refusals are checked before anything else is delivered: a refused delivery that had
+    // queued its job would show here, and the job would write the row.
+    expect(await jobsFor(event.id)).toBe(0);
+    expect(await rowsOf(orgId)).toHaveLength(0);
+    // The same event, signed, is accepted: the refusals were only about the signature.
     expect((await deliver(event)).status).toBe(200);
+    expect(await jobsFor(event.id)).toBe(1);
     await waitFor(async () => (await rowsOf(orgId)).length === 1);
   });
 });
@@ -116,6 +155,31 @@ describe("one-time purchases", () => {
     await deliver(sessionEvent(randomUUID(), orgId));
     await waitFor(async () => (await rowsOf(orgId)).length === 2);
     expect((await rowsOf(orgId)).map((r) => r.kind)).toEqual(["one_time", "one_time"]);
+  });
+
+  it("records a delayed payment when it succeeds later, and a checkout that needed no payment", async () => {
+    const { orgId } = await ownerOfNewOrg("delayed-org");
+    // A delayed method: completed arrives unpaid (nothing yet), async_payment_succeeded later.
+    const delayed = randomUUID();
+    const unpaid = await deliver(sessionEvent(delayed, orgId, { payment_status: "unpaid" }));
+    expect(await unpaid.json()).toEqual({ received: false });
+    expect(await rowsOf(orgId)).toHaveLength(0);
+    expect(
+      (
+        await deliver(
+          sessionEvent(
+            randomUUID(),
+            orgId,
+            { id: `cs_${delayed}`, payment_status: "paid" },
+            "checkout.session.async_payment_succeeded",
+          ),
+        )
+      ).status,
+    ).toBe(200);
+    await waitFor(async () => (await rowsOf(orgId)).length === 1);
+    // A 100% promotion code: completed with no_payment_required.
+    await deliver(sessionEvent(randomUUID(), orgId, { payment_status: "no_payment_required" }));
+    await waitFor(async () => (await rowsOf(orgId)).length === 2);
   });
 
   it("ignores a checkout that is unpaid, a subscription-mode session and one without our metadata", async () => {
@@ -159,6 +223,19 @@ describe("subscriptions", () => {
     expect(await rowsOf(orgId)).toHaveLength(1);
   });
 
+  it("takes the plan from the price, so a portal switch to yearly shows yearly while the metadata still says monthly", async () => {
+    const { orgId } = await ownerOfNewOrg("switch-org");
+    const sub = `sub_${randomUUID()}`;
+    const planIs = (p: string) => async () => (await rowsOf(orgId))[0]?.plan_id === p;
+    await deliver(subEvent("customer.subscription.created", randomUUID(), sub, orgId, "active"));
+    await waitFor(planIs("pro_monthly"));
+    await deliver(
+      subEvent("customer.subscription.updated", randomUUID(), sub, orgId, "active", PRICE_YEARLY),
+    );
+    await waitFor(planIs("pro_yearly"));
+    expect(await rowsOf(orgId)).toHaveLength(1);
+  });
+
   it("answers 200 and records nothing for a subscription we did not start and for other event types", async () => {
     const { orgId } = await ownerOfNewOrg("other-org");
     const foreign = subEvent(
@@ -183,7 +260,7 @@ describe("without a secret", () => {
     try {
       const { port } = bare.getHttpServer().address() as { port: number };
       const payload = JSON.stringify({ id: "evt_1", object: "event", type: "invoice.paid" });
-      const header = signer.webhooks.generateTestHeaderString({ payload, secret: "" });
+      const header = sign(payload, "");
       const res = await fetch(`http://127.0.0.1:${port}/api/webhooks/stripe`, {
         method: "POST",
         headers: { "content-type": "application/json", "stripe-signature": header },

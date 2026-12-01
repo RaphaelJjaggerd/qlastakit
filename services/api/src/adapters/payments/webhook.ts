@@ -15,6 +15,9 @@ export type ParsedWebhook = {
   purchase: PurchaseEvent | null;
 };
 
+// Stripe price id per plan, from the env price ids (the ones the adapter checks out with).
+export type PriceIds = Partial<Record<PlanId, string>>;
+
 function orgAndPlan(metadata: Stripe.Metadata | null | undefined) {
   const organizationId = metadata?.organizationId;
   const planId = PlanId.safeParse(metadata?.planId);
@@ -26,6 +29,7 @@ export function parseStripeWebhook(
   rawBody: unknown,
   signature: string | undefined,
   secret: string | undefined,
+  prices: PriceIds = {},
 ): ParsedWebhook {
   if (!secret || !signature || !Buffer.isBuffer(rawBody)) {
     throw new InvalidWebhook("Missing signature or webhook secret");
@@ -36,15 +40,18 @@ export function parseStripeWebhook(
   } catch {
     throw new InvalidWebhook("Invalid signature");
   }
-  return { eventId: event.id, purchase: toPurchase(event) };
+  return { eventId: event.id, purchase: toPurchase(event, prices) };
 }
 
-function toPurchase(event: Stripe.Event): PurchaseEvent | null {
+function toPurchase(event: Stripe.Event, prices: PriceIds): PurchaseEvent | null {
   switch (event.type) {
-    case "checkout.session.completed": {
+    // A delayed payment method completes unpaid and sends async_payment_succeeded later; a 100%
+    // promotion code completes as no_payment_required. Both are recorded, only unpaid is not.
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded": {
       const session = event.data.object;
       // A subscription checkout is recorded from its customer.subscription.* events.
-      if (session.mode !== "payment" || session.payment_status !== "paid") return null;
+      if (session.mode !== "payment" || session.payment_status === "unpaid") return null;
       const meta = orgAndPlan(session.metadata);
       if (!meta || meta.planId !== "one_time") return null;
       return {
@@ -62,10 +69,16 @@ function toPurchase(event: Stripe.Event): PurchaseEvent | null {
       const status = SubscriptionStatus.safeParse(sub.status);
       // A subscription not started by our checkout carries no metadata; ignore it.
       if (!meta || meta.planId === "one_time" || !status.success) return null;
+      // The customer portal changes the price, not the metadata, so a monthly/yearly switch
+      // is read from the item's price id; the metadata plan is the fallback for an unknown price.
+      const priceId = sub.items?.data[0]?.price?.id;
+      const priced = (["pro_monthly", "pro_yearly"] as const).find(
+        (plan) => priceId && prices[plan] === priceId,
+      );
       return {
         kind: "subscription",
         organizationId: meta.organizationId,
-        planId: meta.planId,
+        planId: priced ?? meta.planId,
         subscriptionId: sub.id,
         status: status.data,
       };
