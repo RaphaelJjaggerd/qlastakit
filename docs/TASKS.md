@@ -5222,6 +5222,19 @@ Ref: supastarter (study): payments, storage, AI.
 - Status: todo
 - Retries: 0
 - Log:
+  - 2026-12-01: blocked, waiting for: permission to run `pnpm --filter @qlastakit/api add
+    stripe`. The sandbox refused the command (it needs approval) and nothing was installed.
+    The Stripe adapter needs the SDK (and 3.1b's webhook signature check will too). Nothing
+    else was built. Design worked out, so the retry starts fast: migration 0007 with
+    `stripe_customers` (org unique) and `purchases` (unique checkout session id and
+    subscription id, CHECK per kind); core `payments/` (plan config, `PaymentsAdapter`
+    interface, `createCheckout`, `recordPurchase` upsert, `currentPlan`, `listPurchases`) and
+    `requireOrgRole`; API `adapters/payments` (fake and stripe, selected by `PAYMENTS_ADAPTER`,
+    keys required only for stripe, `fake` refused in production), a payments controller, and
+    `already_subscribed` (409) and `forbidden` (403) in `errors.filter.ts`.
+  - 2026-12-01 Raphael: unblocked. `stripe` 23.2.0 installed in `services/api` by the owner's
+    session (c3ceb6f; lockfile adds only `stripe`, `scripts/verify.sh` passes). Set back to
+    `todo`; the retry builds from the design above.
 
 ## 3.1b Stripe webhooks
 - Read: PRD §2.4, §3.3
