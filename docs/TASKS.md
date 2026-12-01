@@ -4661,7 +4661,7 @@ Ref: supastarter (study): auth, mail, organizations.
 - Done when: the cause is named in the log and shown by a run that fails before the fix and
   passes after it; `scripts/verify.sh` passes 5 times in a row against the same database,
   with no reset between, and the log names the runs.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
   - 2026-11-30: Cause: `test/setup.ts` truncated only `public`, so `send-email` jobs left in
@@ -4691,6 +4691,11 @@ Ref: supastarter (study): auth, mail, organizations.
     (API suite speed), placed before this one so the loop runs it first. The email fix is
     committed (7ad21c1); after 2.10a, this card only repeats the five-run `verify.sh` check
     and logs it.
+  - 2026-12-01: Closed. No code change in this step. Verify, five runs in a row on the same
+    database, no reset (`.potato/tmp/verify5.sh`, 09:05 to 09:15): runs 1, 2, 3, 4, 5 all
+    passed. This follows 2.10a, which empties the console emails before each API test. The
+    same-key test still has no separate red run of its own (see the 2026-11-30 entry); the
+    five green runs are the only evidence for it. Stubs: none. Wishes: none new.
 
 ## 2.G Phase 2 gate
 - Read: PRD §8, docs/STANDARDS.md, scripts/verify.sh
