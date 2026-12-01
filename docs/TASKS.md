@@ -4607,9 +4607,31 @@ Ref: supastarter (study): auth, mail, organizations.
 - Done when: per-test times for the members, invites and auth-email-caps files are logged
   before and after; `scripts/verify.sh` passes 5 times in a row on the same database with
   no reset, and the log names the runs.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-12-01: Measured first. One sign-up is not about a second: in a probe (3 runs),
+    sign-up 90 to 150 ms (scrypt alone 74 ms), sign-in 85 ms, verify 10 ms, and the wait for
+    the email 220 to 410 ms (pg-boss polls every 0.5 s, plus the test's 100 ms poll). Password
+    hashing is not the cost. Cause of the growth: `.emails` is never emptied (449 files at the
+    start) and `findConsoleEmail` reads every file on each poll (50 ms at 449 files, probed);
+    the IP-cap test's `emailsTo` reads the whole folder once per address, 15 times per poll, so
+    its poll cost is 15 x files and grows with each run until it nears the 30 s timeout. Fix:
+    `beforeEach` in `test/setup.ts` deletes the `.html` files in `EMAIL_CONSOLE_DIR` (the same
+    place that clears `pgboss.job`). No timeout raised, no assertion changed, no test
+    exercises a different path (real scrypt stays).
+  - Per-test times, before (66.8 s for the three files, 449 files in `.emails`) and after
+    (38.3 s). auth-email-caps: per address 6264 -> 5671 ms; IP unverified sign-in 3650 -> 3509;
+    many IPs 2757 -> 2760; IP cap 5109 -> 3649. invites: 4789/1462/1530/1438/648/519/492 ->
+    1637/1624/1499/1425/677/480/568 ms. members: 1834/1507/1485/1679/1970/1504 ->
+    1786/1496/1490/1612/1499/1510 ms. Most of the remaining time is the 0.5 s job poll, left as it is.
+  - Not reproduced: the 69 s vs 21 s slowdown and the IP-cap timeout. In the full API suite and
+    in the root `vitest run` (web and core in parallel) the email-caps file ran as fast as alone
+    (IP cap 3.6 s), both after the fix; I did not rerun the old state with a large folder, so
+    the folder growth is the cause found from the code and the probe, not a red-to-green run.
+  - Verify, five runs in a row on the same database, no reset (`.potato/tmp/verify5.sh`,
+    08:43 to 08:53): runs 1, 2, 3, 4, 5 all passed.
+  - Wish: console email lookup keyed by address (file name or index) so no test scans a folder.
 
 ## 2.11 Flaky email retry test
 - Read: PRD §2.4, §6
