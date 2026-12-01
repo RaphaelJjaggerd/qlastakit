@@ -4696,6 +4696,21 @@ Ref: supastarter (study): auth, mail, organizations.
     passed. This follows 2.10a, which empties the console emails before each API test. The
     same-key test still has no separate red run of its own (see the 2026-11-30 entry); the
     five green runs are the only evidence for it. Stubs: none. Wishes: none new.
+  - Review: approved 2026-12-01. Spec: the code change for this card is 7ad21c1
+    (`services/api/test/setup.ts:18-21`), never reviewed while the card was blocked; reviewed
+    here with the closing commit. Red to green re-run by the checker with a throwaway probe
+    (deleted): one test queues three `send-email` jobs with no worker, the next is a copy of
+    the retry test. With the `pgboss.job` delete disabled: `expected 4 to be 3`; with it: both
+    pass. `pgboss.job` is partitioned by queue name in pg-boss 12 (`plans.js`, `PARTITION BY
+    LIST (name)`), as the log says. `scripts/verify.sh` five times in a row on the same
+    database, no reset (`.potato/tmp/review-2.11/v5.sh`, 09:17 to 09:27): runs 1 to 5 all
+    passed, 115 to 119 s each. No assertion loosened, no retry added. Standards: nothing.
+    - [minor] Spec: no committed test guards the fix. The retry and same-key tests fail only
+      when a leftover job happens to exist, so dropping the delete from `test/setup.ts` would
+      come back as a flake, not a red run. A deterministic pair like the probe (one test leaves
+      jobs, the next asserts it counts only its own) would pin it. The card did not ask for one.
+    - [minor] Spec: the same-key test's share of the cause rests on reading the code (same
+      worker, same counter); the log says so plainly.
 
 ## 2.G Phase 2 gate
 - Read: PRD §8, docs/STANDARDS.md, scripts/verify.sh
