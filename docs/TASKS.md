@@ -4632,6 +4632,20 @@ Ref: supastarter (study): auth, mail, organizations.
   - Verify, five runs in a row on the same database, no reset (`.potato/tmp/verify5.sh`,
     08:43 to 08:53): runs 1, 2, 3, 4, 5 all passed.
   - Wish: console email lookup keyed by address (file name or index) so no test scans a folder.
+  - Review: approved 2026-12-01. Spec: per-test times logged before and after; the cause is
+    read from the code (`findConsoleEmail` and `emailsTo` read every file per poll) and the log
+    says plainly that the 69 s vs 21 s slowdown was not reproduced. Re-run by the checker:
+    `scripts/verify.sh` five times in a row on the same database, no reset
+    (`.potato/tmp/review-2.10a/v5.sh`), runs 1 to 5 all passed, 115 to 118 s each, 144 tests.
+    Test emails land in the root `.emails` (vitest cwd), not `services/api/.emails` that dev
+    and the smoke run use, so the new delete cannot remove a smoke or dev mail.
+    - [minor] Spec: `services/api/vitest.config.ts:15-16` still says auth tests sign up "about
+      a second each"; this card measured 90 to 150 ms per sign-up. The comment now claims
+      what the measurement disproves (Standards, first line). Not in the diff; fix when next
+      touched.
+    - [minor] Standards: `services/api/test/setup.ts:24` repeats the `.emails` default from
+      `src/env.ts:49` (`process.env.EMAIL_CONSOLE_DIR ?? ".emails"`); the other test helpers
+      read `loadEnv().EMAIL_CONSOLE_DIR`. Possible duplicated code.
 
 ## 2.11 Flaky email retry test
 - Read: PRD §2.4, §6
