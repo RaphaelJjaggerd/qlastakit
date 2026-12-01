@@ -4743,7 +4743,7 @@ Ref: supastarter (study): auth, mail, organizations.
   longer shows a card's total returns after an advise. The gate decides whether that
   matters (step 3 counts `Review: returned` lines, not the field) and whether `/review` or
   `/advise` should keep a total.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-12-01: gate steps. The wishes, returns and blocked reasons below come from a
@@ -4879,6 +4879,82 @@ Ref: supastarter (study): auth, mail, organizations.
         that a card named in a PRD §3.5 row still needs the fetched page, or get the owner's
         PRD amendment before 3.5 runs.
       - The other three new lines are clear, one judgement each, and cite real cases.
+  - 2026-12-01 (retry 2, after the return above): fixed every `[must]` and minor. Step 3 is
+    redone from the cards' own text: I read the first lines of each of the 21 `[must]`s at
+    the cited lines (lines are `docs/TASKS.md` before this entry). I did not re-read the
+    full logs. Code changed: none; `docs/STANDARDS.md` docs-citation line sharpened.
+    - 3 (redo). Each Phase 2 `[must]`, with its decision:
+      - Config or comment claims more than the code does (judgement, STANDARDS line 1):
+        2.2 `:2832` (pg-boss `create_queue` is `ON CONFLICT DO NOTHING`, so changed retry
+        options are ignored after the first run) and `:2846`; fixed in 2.2's retry (`work()`
+        calls `updateQueue`). Decision: nothing more; a one-off library behaviour, caught
+        and fixed.
+      - Locked PRD decision changed (2.3 `:2937`, the email idempotency key): fixed in 2.3's
+        retry. Decision: nothing new; AGENTS.md already says never work around a locked
+        decision, and the cost was one retry. Recurs: no.
+      - Security class (2.4a `:3105`, a GET server function returned the `httpOnly` cookie):
+        fixed in 2.4a's retry. Decision: nothing, because it appeared once and the fix
+        removed the function. Noted for the web guide: a server function is public RPC.
+      - Test fixtures colliding across runs (2.3 `:2986`): fixed by cleanup in 2.3. Nothing.
+      - Race on a check-then-insert (2.5 `:3608`, 21 sends against a cap of 3) and its
+        claim `:3682`: fixed in 2.5's retry (one transaction). Decision: nothing; the new
+        STANDARDS line "red before green" is the method change that would have shown it.
+      - Tests that assert bookkeeping, not the effect (2.5 `:3618`, `:3699`): STANDARDS line
+        "a cap is asserted by effect" (added in the first attempt).
+      - Tests that pass without the step they prove (2.6a `:3822`): STANDARDS line "red
+        before green".
+      - Runtime criterion not met or narrowed (2.4b2 `:3359`, `:3372`; 2.8a `:4071`, `:4142`;
+        2.8b `:4277`): STANDARDS line "a runtime-criterion card is not `done` unless the run
+        is named". The smoke console guard is now a shared helper (2.8a).
+      - UI lets an admin remove themselves (2.8b `:4284`): fixed in 2.8b's retry. Nothing.
+      - Smoke server still read the root env, and a comment said it did not (2.10 `:4497`,
+        `:4508`): fixed in 2.10's retry; the comment case is the claims standard.
+      - Docs cited as "read <date>" without a fetch (2.4c `:3486`, `:3493`; with 2.4a
+        `:3105` area, 2.6a): see (e).
+      - (e) The claims standard (STANDARDS line 1) broke in 8 of the 21: `:2846`, `:2937`,
+        `:3372`, `:3486`, `:3493`, `:3632`, `:3699`, `:4508`. The first answer ("the line
+        already says it") was not a reason, and the first-attempt log did not count the
+        breaks. Decision now: the 2.4c review's mechanical form (a `read <date>` citation
+        must match a docs fetch on the card) is rejected, because the agent writes both the
+        comment and the log line, so the check would read two things one author controls;
+        it would not catch a false claim. What changes: the docs-citation STANDARDS line now
+        says a card in a PRD §3.5 row needs the fetched page with its URL, or is `blocked`.
+        The remaining claim breaks (counts, "none", "eventually consistent") are prose and
+        stay judgement. The owner may overrule with a check.
+      - (f) Test names (owner's Checklist, five cases, plus the 2.4a and 2.4b requests to
+        make it a `/task` item or a check): a check cannot read a test's meaning. The
+        STANDARDS line "a test reaches its asserted result only through the path its name
+        claims" (1.G) stands, and "red before green" now makes the builder run the test
+        against the old state, where a mislabelled test shows. A `/task` step 6 edit is the
+        owner's (agent edits under `.claude/` are denied): add "show each new test red
+        before its step, and name the runs in the log".
+    - 1 (addition). 2.4a's wish: a verify check that a card naming PRD §3.5 has a docs URL
+      in its log. Not built, same reason as (e): the log is prose the author writes. It
+      goes with the docs-citation decision.
+    - 4 (corrected). Line counts, with the 1.G method (`git diff --shortstat
+      4b825dc642cb6eb9a060e54bf8d69288fbee4904 HEAD -- <paths>`, the same tooling paths):
+      tooling = 1859 (1009 at 1.G; the Phase 2 checks, e2e specs and API test harness).
+      Product = `apps/web/src services/api/src packages/ts/{core,db,ui}/src`, excluding
+      `*.test.ts`, `*.test.tsx`, `routeTree.gen.ts`, `*test-setup*`, css, json, svg and
+      fonts = 6612 insertions (4442 at 1.G; auth, orgs, invites, members, email, jobs).
+      Tooling is under product. My glob excludes may differ slightly from 1.G's; I did not
+      diff the two methods. The earlier line "Phase 0 figures are the last measured" was
+      wrong: 1.G measured 1009 and 4442.
+      Phase 3 has 11 cards plus the gate (3.0, 3.0a, 3.0b, 3.1a, 3.1b, 3.2, 3.3, 3.4, 3.5,
+      3.6, 3.7), not 10. That is over "about 10" and departs from step 4. Kept: 3.0a stops
+      a class that already leaked a key, and 3.0b fixes an error a removed member hits;
+      neither is large.
+    - 3 (smoke-build drift, checked now). PRD §7 0.7 says the smoke `webServer` starts "both
+      dev servers ... not a build". `playwright.config.mts:43-49` builds the web app and
+      serves it with `vite preview` under `NODE_ENV=production` (2.9, 2.10); the API runs
+      with `serve`. So the PRD wording is out of date. The PRD is locked, so the owner
+      amends §7 0.7 to say "the web app as a production build behind `vite preview`". No
+      card; the code is what the 2.9 and 2.10 reviews accepted. §2.6 names no smoke
+      detail; nothing to change there.
+    - Unchanged: steps 1, 2, 5, 6 of the first entry, the carried items, and the owner
+      notes on `Retries:` and the runtime budget. For the owner: the `/task` step 6 edit in
+      (f), and the PRD §2.3 "IP cap hit: 429" and §7 0.7 amendments.
+  - Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green.
 
 # Phase 3: Modules, settings and Google sign-in
 

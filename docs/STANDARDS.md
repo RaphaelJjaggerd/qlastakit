@@ -48,7 +48,10 @@ Two rules decide what goes in this file:
   counter row that bookkeeps it (1.6, 2.4c, 2.5 twice).
 - A library call cites the current docs page fetched. If only the installed sources were
   read, the log or comment says "installed sources, not the docs" and nothing says "read
-  <date>" (2.4a, 2.4c, 2.6a, 2.6b).
+  <date>" (2.4a, 2.4c, 2.6a, 2.6b). That fallback does not meet a PRD §3.5 row that says
+  "proven by the task log citing the current docs used": a card named in such a row (3.5,
+  AI SDK) needs the fetched page, with its URL in the log, or it is `blocked` until the
+  owner amends the PRD.
 - A card whose done criterion is a runtime run is not closed `done` unless the log names
   that run and its result; otherwise it is `blocked` (2.8a, 2.8b, 2.6b).
 
