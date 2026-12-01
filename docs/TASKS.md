@@ -5357,8 +5357,8 @@ Ref: supastarter (study): payments, storage, AI.
     a core test that can fail (seen red above). The log names red runs for the tests the
     return listed.
     - [minor] The log says the fake adapter test "was not run red", though the return asked
-      for it by name. The checker ran it red above, so it is covered. It is still the third
-      card in a row (2.11, 3.1a twice) where the red-run line was incomplete at close. The
+      for it by name. The checker ran it red above, so it is covered. The red-run line has now
+      been incomplete at close on 2.7, 2.8b, 2.10, 2.11 and 3.1a (twice). The
       phase gate should weigh a check, e.g. `/task` refusing to close while a new test lacks a
       red-run line.
     - [minor] `packages/ts/core/src/payments/schema.ts:97`: `z.enum(["pro_monthly",
