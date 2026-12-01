@@ -4743,9 +4743,72 @@ Ref: supastarter (study): auth, mail, organizations.
   longer shows a card's total returns after an advise. The gate decides whether that
   matters (step 3 counts `Review: returned` lines, not the field) and whether `/review` or
   `/advise` should keep a total.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-12-01: gate steps. The wishes, returns and blocked reasons below come from a
+    read-only digest of the 2.1 to 2.11 logs made by a sub-agent; I did not re-read each log
+    myself, and spot-read only 2.5's, 2.6a's and 2.10's return text.
+    1. Wishes: shell permissions again (compound `echo`/`printf`/`python`, `cd` then read,
+       one-command env var, `pnpm test <path>`; 2.1a, 2.4a, 2.10, 2.11), the same class as
+       0.G's, so still "owner widens the allowlist, no card". Others: console email lookup by
+       address (done in 2.10a); regenerate `routeTree.gen.ts` without a full build (2.4c); caps
+       off without editing `.env` (2.5); Vite `./root-env` extension warning (2.9); an
+       email-renders-under-real-runtime test (2.4b, now on 4.1); `check-i18n` misses literals in
+       conditionals and templates (2.1a, reviewer).
+    2. Parked list (PRD §8): no wish matches a trigger. Invitation-only signup stays parked
+       (2.8a built invites, not closed signup). Gaps in what Phase 2 shipped: web
+       `not_a_member` handling, orphaned since 2.7 -> card 3.0b. Orphans put on the cards that
+       will do them, no new card: settings inventory re-check -> 3.3; email render under the
+       real runtime -> 4.1; `clientIp` reading the same trusted-proxy setting -> 4.3.
+    3. Retro. 13 `Review: returned` lines in the phase (2.2 x1, 2.3 x2, 2.4a, 2.4b2, 2.4c,
+       2.5 x2, 2.6a, 2.8a x2, 2.8b, 2.10 each x1), counted from the log lines, not `Retries:`.
+       Blocked: 2.1 twice waiting for the Phase 1 gate on `origin/main` (expected precondition
+       wait, nothing); 2.10 and 2.11 on test timeouts (became 2.10a, done; nothing more);
+       2.6a's builder session died before its log (owner closed it; nothing).
+       Mechanical -> card in Phase 3: every `env.ts`/`VITE_` key listed in `.env.example`
+       (2.10 review minor, 2.10 fixed `ORGANIZATION_LIMIT` by hand) -> 3.0a. Mechanical, not
+       carded: comment lines over 100 columns (2.4a, 2.5, 2.9, 2.10; oxfmt does not wrap
+       comments; each was a minor; dropped at step 4); `>= 400` instead of the real code (four
+       minors; dropped, a lint rule for it would be bigger than the finding); fixed-key
+       collisions and stale console emails (fixed in 2.3, 2.10a, 2.11 by cleanup); smoke
+       console guard per page (a shared helper exists since 2.8a).
+       Judgement -> four lines added to `docs/STANDARDS.md` now: red-before/green-after
+       for new tests; caps asserted by effect, not counter; docs citation says "installed
+       sources" when that is what was read; a runtime-criterion card is not `done` unless the
+       run is named. These are the owner's 2.G notes decided: (a) method change: the rule is a
+       STANDARDS line the reviewer applies, because `.claude/commands/task.md` is not editable
+       by the agent; the owner should add "show each new test red before its step" to `/task`
+       step 6 for it to bind the builder, not only the reviewer; (b) the docs-citation
+       question (§3.5): "checked against installed sources" is accepted only when the log says so
+       plainly; the PRD wording is unchanged, the owner may amend it; (c) the "claims are probed"
+       `/task` step: not added, the first STANDARDS line already says it and a mechanical form
+       does not exist.
+       Owner notes decided: `Retries:` after `/advise` is not a total of returns; nothing
+       changes, step 3 counts `Review: returned` lines. Suite runtime budget: no budget set;
+       2.10a/2.11 made five verify runs pass, and CI has never run (billing lock), so there is
+       no number to budget against; revisit with the first green CI run. I did not run the
+       suite or measure sign-up cost at this gate. The PRD wording "IP cap hit: 429" versus the
+       silent sign-in skip (2.5): left for the owner to amend PRD §2.3, a locked section the
+       agent does not edit; the code behaviour is the one the 2.5 review accepted. PRD §7
+       0.7 / §2.6 smoke-build drift: not checked against the PRD at this gate; the 2.10 review
+       shows the smoke build is now a production build.
+       Carried, not carded (small, no owner-only criterion yet): the invite `resend: true`
+       limit, the existing-user sign-in from the accept page (never run in a browser), the
+       sign-in double navigation lead from 2.8a, `check-i18n` conditional/template gaps,
+       `check-*.sh` fixture blind spot, Vite extension warning, stale `vitest.config.ts`
+       "about a second" comment, `pagination.tsx` `nativeButton` concern. They stay here;
+       a later review that hits one makes it a card.
+       AGENTS.md: nothing to delete; no navigation pointer needed.
+    4. Limits: 3.0a and 3.0b pass (3.0a is a tooling check for a class that already leaked a
+       key; 3.0b is a coded error a user hits when removed from an org). Phase 3 now has 10
+       cards plus the gate (3.0, 3.0a, 3.0b, 3.1a, 3.1b, 3.2 to 3.7). Line counts: not
+       re-measured at this gate (the shell here asked approval for the count command); the
+       Phase 0 figures (tooling 531, product 641, command in 0.G's log) are the last measured.
+    5. Scope: no Phase 2 card added an idea-app or product feature; org create/switch/invite/
+       members are org infrastructure and notes was only scoped by organization (2.7).
+    6. Decisions: the above, including "nothing" for AGENTS.md and the parked list.
+  - Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green.
 
 # Phase 3: Modules, settings and Google sign-in
 
@@ -4756,6 +4819,30 @@ Ref: supastarter (study): payments, storage, AI.
 - Read: PRD §3.5
 - Done when: `/vet supastarter` has written a report for the payments types, Stripe
   adapter, purchases model, storage and AI paths, and no verdict needs an owner decision.
+- Status: todo
+- Retries: 0
+- Log:
+
+## 3.0a Env keys listed in .env.example
+- Read: PRD §2.5
+- Build: a check in `scripts/verify.sh` that every key `services/api/src/env.ts` reads, and
+  every web `VITE_` key the web app reads, is listed in `.env.example`. Why: `testEnv()`
+  overrides only listed keys, so an unlisted key leaks from a developer's root `.env` into
+  tests and the smoke bundle (2.10: `ORGANIZATION_LIMIT`, found by hand).
+- Done when: verify fails on a probe key added to `env.ts` and not to `.env.example` (red,
+  named in the log), passes on the repo.
+- Status: todo
+- Retries: 0
+- Log:
+
+## 3.0b Web handling of not_a_member
+- Read: PRD §3.2
+- Build: the web app handles the `not_a_member` coded error (a user whose active
+  organization no longer includes them): switch to another organization of theirs or
+  show the create-organization screen, no raw error. Orphaned since 2.7 (also raised in
+  2.8b); nothing else in Phase 3 owns it.
+- Done when: runtime: removing a member who is signed in elsewhere leaves that session on a
+  working page after its next request; a web test covers the branch, seen red first.
 - Status: todo
 - Retries: 0
 - Log:
@@ -4810,7 +4897,8 @@ Ref: supastarter (study): payments, storage, AI.
 - Read: PRD §2.3, §3.4
 - Ref: supastarter
 - Build: profile and security screens (name, password change; email shown read-only) on
-  Better Auth.
+  Better Auth. Also (2.G, from 2.1): re-check the settings inventory against the reference's
+  `modules/saas/settings/components/` before building, and log what was left out and why.
 - Done when: runtime: each setting saves and survives a reload.
 - Status: todo
 - Retries: 0
@@ -4892,6 +4980,8 @@ Ref: supastarter (study): payments, storage, AI.
   prefix stripping); the smoke test targets the proxy; the auth rate limiter stays on.
   The API container's start command runs the 0.4a migrate script, then starts the API.
   One CI job builds both images; the container smoke stays one local `pnpm` command.
+  Also (2.G, from 2.4b): render an email under the API image's real runtime (not vitest)
+  and check it produces HTML.
   Also (0.G): prove the web container's production branch of the server-side base URL
   (`apps/web/src/router.tsx` throws when `API_INTERNAL_URL` is unset outside dev): start
   the web container without it and see the failure, then with it and see the page load.
@@ -4929,7 +5019,8 @@ Ref: supastarter (study): payments, storage, AI.
 - Read: PRD §2.6
 - Build: the deploy recipe and any repo-side config. The deploy is on its subdomain, DNS
   only; the trusted client-IP header is `X-Forwarded-For` (check current Traefik and
-  Better Auth docs; set `trustedProxies` by env if needed). The web app and the API are
+  Better Auth docs; set `trustedProxies` by env if needed; the email-caps `clientIp` in
+  the API must read the same setting, 2.G from 2.4c and 2.5). The web app and the API are
   two Coolify applications from the same repo (base directory at the repo root, one
   Dockerfile location each); the API resource sets "Path prefixes" to "Keep paths as-is";
   every resource sharing the hostname must be running. Coolify deploys `phase-4` until

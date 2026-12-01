@@ -41,6 +41,16 @@ Two rules decide what goes in this file:
   from the recipe alone).
 - Core and features never import a vendor's types or SDK (auth, email, payments, storage).
   Only that vendor's adapter does. A vendor type outside its adapter is a review [must].
+- A new test is shown red against the state before its step (the code or lock it proves
+  removed, or the old code) and green after, and the log names both runs. A test that was
+  never seen red proves nothing (1.5, 1.6, 2.6a, 2.10's Vite wiring test).
+- A cap, limit or "does not send" test asserts the effect (the email, the 429), not the
+  counter row that bookkeeps it (1.6, 2.4c, 2.5 twice).
+- A library call cites the current docs page fetched. If only the installed sources were
+  read, the log or comment says "installed sources, not the docs" and nothing says "read
+  <date>" (2.4a, 2.4c, 2.6a, 2.6b).
+- A card whose done criterion is a runtime run is not closed `done` unless the log names
+  that run and its result; otherwise it is `blocked` (2.8a, 2.8b, 2.6b).
 
 ## Smell baseline
 
