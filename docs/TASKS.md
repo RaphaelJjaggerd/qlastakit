@@ -5341,6 +5341,37 @@ Ref: supastarter (study): payments, storage, AI.
     the two payments env tests; replacing both `validation_error` throws in the service with a
     return failed 12 of 14 core tests. The fake adapter test was not run red.
     No new stubs. Wish: a shared "join org with role" test helper (still inline).
+  - Review: approved 2026-12-01 (retry 1). `scripts/verify.sh` passes. No runtime criterion.
+    The checker's own red runs (one probe, reverted, tree clean): `getBilling` without the
+    role list, `currentPlan` returning "free", both `PurchaseEvent` branches back to `PlanId`,
+    `CheckoutInput` as `z.looseObject`, and the fake adapter returning a URL off the app
+    origin. `vitest run` on core payments, the billing feature and the payments adapter
+    then failed exactly six tests (successUrl dropped, the two planId/kind cases, read roles,
+    currentPlan, fake adapter) and passed the other 33; all 39 green after the revert.
+    Spec: every `[must]` of the return is fixed. `GET /billing` refuses a member with
+    `forbidden` (PRD §2.3), and its test asserts owner 200, admin 200, member 403
+    `forbidden`. The earlier minors are done: `planOf` is shared, `currentPlan` is tested, and
+    `planId` is tied to `kind`. The log says the unit tests for `recordPurchase` cover only
+    refusals. The done criteria still hold. Nothing changed outside the card.
+    Standards: the bad-body test asserts only `validation_error`. The successUrl case moved to
+    a core test that can fail (seen red above). The log names red runs for the tests the
+    return listed.
+    - [minor] The log says the fake adapter test "was not run red", though the return asked
+      for it by name. The checker ran it red above, so it is covered. It is still the third
+      card in a row (2.11, 3.1a twice) where the red-run line was incomplete at close. The
+      phase gate should weigh a check, e.g. `/task` refusing to close while a new test lacks a
+      red-run line.
+    - [minor] `packages/ts/core/src/payments/schema.ts:97`: `z.enum(["pro_monthly",
+      "pro_yearly"])` restates two `PlanId` values as literals. `PlanId.exclude(["one_time"])`
+      (and `PlanId.extract(["one_time"])` at `:91`) would follow a renamed plan id.
+    - [minor] `packages/ts/core/src/payments/service.ts:44`: `currentPlan` swapped
+      `requireOrg` for `requireOrgRole(db, ctx)` with no role list. The behaviour is the same,
+      and `requireOrg` already says this.
+    - [minor] `packages/ts/core/src/org.ts:37`: `row.role as Role` casts the DB string. A
+      role outside the union, or Better Auth's comma-joined multi-role form, is still
+      refused, which is safe. The cast only hides from the type that the value is unchecked.
+    Reference (study mode, nothing copied): the retry touches no code the reference
+    informed. The supastarter defects the first review listed are still avoided.
 
 ## 3.1b Stripe webhooks
 - Read: PRD §2.4, §3.3
