@@ -5166,6 +5166,26 @@ Ref: supastarter (study): payments, storage, AI.
       create-organization screen"; the code follows PRD §3.2 (set the personal org active,
       reload), and the PRD wins.
     - `scripts/verify.sh` passes. Stubs: none. Wishes: none.
+  - Review: approved 2026-12-01 (retry 1). `scripts/verify.sh` passes. Runtime: the checker
+    ran `pnpm smoke` itself: 2 passed, including `a removed member signed in elsewhere
+    recovers onto their personal org`. Red, checker's own runs (all reverted, tree clean
+    after): with the old `not-a-member.ts` (HEAD~1), both `onError` callbacks made no-ops in
+    `router.tsx` and `personal === true` flipped in `session.ts`, all 6 new unit tests failed
+    (2 retry, 2 router wiring, 2 session) on their assertions, not on imports. Spec: both
+    returned `[must]`s are met; both `[minor]`s are fixed and logged. Standards: none at must
+    level.
+    - [minor] Standards: `apps/web/src/not-a-member.ts:16-17` says "the recovery runs once".
+      Since `running` is now cleared in `finally`, it runs once per overlapping batch. A
+      `not_a_member` that settles after a successful activation (a request sent before
+      `set-active` landed) starts a second list, set-active and reload. That is harmless
+      because the steps are idempotent, but the comment says more than the code does.
+    - [minor] Spec: the smoke does not check the Build text's "no raw error" during the
+      window between the failed add and the reload, and unlike the first smoke test it
+      collects no console errors. The recovery is proven; the absence of a raw error
+      flash is not.
+    - [minor] Standards: `getRouter` gained a production parameter (`reload`) only as a
+      test seam. It is commented and small, so it is acceptable; the alternative is a
+      module-level reload indirection.
 
 ## 3.0c Smoke: removed member recovers
 - Read: PRD §3.2
@@ -5178,6 +5198,12 @@ Ref: supastarter (study): payments, storage, AI.
   - 2026-12-01: done, built under 3.0b's retry (the smoke was needed for its runtime
     criterion). See the 3.0b log. Red was shown by removing the `onError` wiring in
     `router.tsx` (the handler is attached there), not by deleting `not-a-member.ts`.
+  - Review: approved 2026-12-01. The checker ran the card's own red: it stubbed the body of
+    `createNotAMemberHandler` in `not-a-member.ts` to do nothing (wiring left in place).
+    `pnpm smoke -g "removed member"` then failed at `e2e/smoke.spec.mts:280`
+    (`Organization: Removed Tester` never visible). With the handler restored, it passes (see
+    3.0b's review). Spec: two sessions, removal, recovery onto the personal org and a working
+    note add are all exercised. Standards: none.
 
 ## 3.1a Payments and checkout
 - Read: PRD §2.4, §3.2
