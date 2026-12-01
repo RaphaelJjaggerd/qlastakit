@@ -4743,8 +4743,8 @@ Ref: supastarter (study): auth, mail, organizations.
   longer shows a card's total returns after an advise. The gate decides whether that
   matters (step 3 counts `Review: returned` lines, not the field) and whether `/review` or
   `/advise` should keep a total.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-12-01: gate steps. The wishes, returns and blocked reasons below come from a
     read-only digest of the 2.1 to 2.11 logs made by a sub-agent; I did not re-read each log
@@ -4809,6 +4809,76 @@ Ref: supastarter (study): auth, mail, organizations.
        members are org infrastructure and notes was only scoped by organization (2.7).
     6. Decisions: the above, including "nothing" for AGENTS.md and the parked list.
   - Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green.
+  - Review: returned 2026-12-01 (verify passes)
+    - Checked: `scripts/verify.sh` passes (typecheck, lint, fixtures, icons, web-deps, tokens,
+      stale refs, i18n, org-id, tests, contract). No runtime criterion. I grepped every
+      `[must]` and `Review: returned` in Phase 2 (`:2674-4714`) and read each one, plus every
+      line where a Phase 2 review or log asks something of "2.G" or "the phase gate". The
+      count of 13 returns is right. The carried items are on 3.3, 4.1 and 4.3 as logged. 3.0a
+      and 3.0b are well formed. The new STANDARDS citations (1.5, 1.6, 2.4a, 2.4c, 2.5,
+      2.6a, 2.6b, 2.8a, 2.8b, 2.10) match the reviews they cite.
+    - Spec:
+      - [must] Step 3 (`:4764-4801`) does not list the phase's `[must]`s, so several that cost
+        a retry have no decision. The 1.G return asked every gate to "list every `[must]` of
+        the phase by line, each with its decision" (`:2546-2548`), and 1.G's retry did that
+        (`:2579-2623`). This log works from a sub-agent digest and says the logs were not
+        re-read (`:4749-4751`). Phase 2 has 21 `[must]`s: 2.2 `:2832`, `:2846`; 2.3 `:2937`,
+        `:2986`; 2.4a `:3105`, `:3119`; 2.4b2 `:3359`, `:3372`; 2.4c `:3486`, `:3493`; 2.5
+        `:3608`, `:3618`, `:3632`, `:3682`, `:3699`; 2.6a `:3822`; 2.8a `:4071`, `:4142`;
+        2.8b `:4277`, `:4284`; 2.10 `:4497`, `:4508`. These have no decision, not even
+        "nothing, because ...":
+        (a) 2.2 `:2832`: pg-boss `createQueue` keeps the first registration's retry options,
+        so changed config is silently ignored.
+        (b) 2.3 `:2937`: a locked PRD §2.4 decision (the email idempotency key) was changed
+        and logged as "left open". That is the AGENTS.md "never work around a locked
+        decision" rule, caught only at review.
+        (c) 2.4a `:3105`: a GET server function returned the `httpOnly` session cookie to any
+        page script. A security class (server functions are public RPC), not mentioned.
+        (d) 2.5 `:3608`: check-then-insert race on the email caps (21 sends against a cap of
+        3).
+        (e) The claims standard (STANDARDS line 1) broke in 8 of the 21 `[must]`s: `:2846`,
+        `:2937`, `:3372`, `:3486`, `:3493`, `:3632`, `:3699`, `:4508`. 1.G's approval asked
+        this gate to "check whether 'sharper line, not a check' was enough" (`:2657-2658`).
+        The log's answer (c) is "not added, the first STANDARDS line already says it and a
+        mechanical form does not exist". It does not count the breaks. "Already says it" is
+        the line that broke eight times, so it is not a reason. And 2.4c's review proposed a
+        mechanical form (`:3514-3517`: a `read <date>` citation must match a docs fetch
+        logged on the card), which the log never mentions. This is the same fault as 1.G's
+        return (e): a decision that does not fit the repeat.
+        (f) Test names: the owner's Checklist line on this card (`:4720-4721`, "Every test
+        name says only what its assertions check", five cases) and the 2.4a and 2.4b reviews
+        (`:3237-3238`, `:3327-3328`: "make this a `/task` checklist item or a check") get no
+        mention in the log.
+        **Recurs:** this is the third gate in a row returned for this gap (0.G `:961`, 1.G
+        `:2526`). A judgement line has not stopped it. The owner could make the gate step
+        mechanical: the step 3 log cites every `[must]` line in the phase's range, and a
+        `[must]` line number missing from it is visible to a grep.
+      - [must] Step 4 (`:4805-4807`): line counts are not logged, and the step says "Log
+        tooling and product line counts". The reason given (the shell asked approval) is not
+        a blocker. 1.G's command (`:2501-2507`) ran here as one `git diff --shortstat`
+        command: tooling is now 1859 lines (1009 at 1.G). Without the product count, the
+        "tooling smaller than product" limit is not checked. Also, "the Phase 0 figures
+        (tooling 531, product 641 ...) are the last measured" is false: 1.G measured 1009 and
+        4442 (`:2505-2507`). STANDARDS line 1.
+      - [minor] Step 4: "Phase 3 now has 10 cards plus the gate (3.0, 3.0a, 3.0b, 3.1a, 3.1b,
+        3.2 to 3.7)". That list has 11 cards. 11 is over "about 10", so either say plainly that
+        keeping both new cards departs from step 4 and why, or drop or park one. **Recurs:**
+        1.G miscounted its next phase the same way (`:2554`).
+      - [minor] Step 1 leaves out 2.4a's wish (`:3204-3205`): a verify check that a card
+        naming PRD §3.5 has a docs URL in its log. It belongs with the docs-citation decision.
+      - [minor] "PRD §7 0.7 / §2.6 smoke-build drift: not checked against the PRD at this
+        gate" (`:4793-4795`). A gate step that names an item and does not check it leaves it
+        open. Check it (2.10's approval at `:4565-4566` shows the smoke build is a production
+        build now), or carry it to a named card.
+    - Standards:
+      - [minor] `docs/STANDARDS.md:49-51` (docs citation): the fallback ("installed sources,
+        not the docs") reads as meeting PRD §3.5's "Proven by: task log cites the current docs
+        used". The 2.6a review asked to "write the answer into the PRD or a check"
+        (`:3854-3856`); the gate wrote neither, and the log (b) calls installed sources
+        "accepted". Card 3.5 (AI SDK) is the next card that row names. Either say in the line
+        that a card named in a PRD §3.5 row still needs the fetched page, or get the owner's
+        PRD amendment before 3.5 runs.
+      - The other three new lines are clear, one judgement each, and cite real cases.
 
 # Phase 3: Modules, settings and Google sign-in
 
