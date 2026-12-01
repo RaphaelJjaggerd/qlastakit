@@ -38,6 +38,8 @@ export interface SessionSource {
   /** Creates an org and makes it active. Resolves to the error code, null on success. */
   createOrganization(name: string): Promise<string | null>;
   setActiveOrganization(organizationId: string): Promise<string | null>;
+  /** Makes the user's personal org active. Resolves to false when it could not be done. */
+  activatePersonalOrganization(): Promise<boolean>;
   renameOrganization(organizationId: string, name: string): Promise<string | null>;
   /** The active org's members. */
   members(): Promise<MemberSummary[]>;
@@ -152,6 +154,13 @@ export function createAuthSession(client: WebAuthClient): SessionSource {
     setActiveOrganization: async (organizationId) => {
       const { error } = await client.organization.setActive({ organizationId });
       return error ? (error.code ?? "") : null;
+    },
+    activatePersonalOrganization: async () => {
+      const list = await client.organization.list();
+      const personal = (list.data ?? []).find((o) => o.personal === true);
+      if (!personal) return false;
+      const { error } = await client.organization.setActive({ organizationId: personal.id });
+      return !error;
     },
     renameOrganization: async (organizationId, name) => {
       const { error } = await client.organization.update({ organizationId, data: { name } });

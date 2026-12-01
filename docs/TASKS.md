@@ -5088,6 +5088,28 @@ Ref: supastarter (study): payments, storage, AI.
   2.8b); nothing else in Phase 3 owns it.
 - Done when: runtime: removing a member who is signed in elsewhere leaves that session on a
   working page after its next request; a web test covers the branch, seen red first.
+- Status: done
+- Retries: 0
+- Log:
+  - 2026-12-01: done. Built: `apps/web/src/not-a-member.ts` (`isNotAMember`,
+    `createNotAMemberHandler`), wired into the router's `QueryCache` and `MutationCache`
+    `onError`; new `SessionSource.activatePersonalOrganization()` (lists orgs, sets the one
+    with `personal: true` active). Per PRD 3.2 the handler sets the personal org active, then
+    reloads. Test `not-a-member.test.ts` (5 cases: code match, activate-then-reload order,
+    other errors ignored, no reload when activation fails, one run for concurrent failures)
+    was red first (module missing), green after. `scripts/verify.sh` passes. Open decisions:
+    the reload is `window.location.reload()`; no reload when activation fails, to avoid a
+    loop (the user then sees the page's own error state). Stubs: none. NOT done: the
+    runtime criterion (removing a member signed in elsewhere, then watching that session
+    recover) was not run in a browser; `organization.list` returning `personal` at runtime
+    was not checked (only that the type allows it). Added card 3.0c for that. Wishes: a
+    two-session helper in the smoke harness.
+
+## 3.0c Smoke: removed member recovers
+- Read: PRD §3.2
+- Build: a Playwright smoke with two sessions: remove the second user from an org they have
+  active; their next request lands on a working page in their personal org.
+- Done when: the smoke passes; it fails red if the handler in `not-a-member.ts` is removed.
 - Status: todo
 - Retries: 0
 - Log:
