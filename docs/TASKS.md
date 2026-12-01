@@ -5534,9 +5534,9 @@ Ref: supastarter (study): payments, storage, AI.
       module for nothing. The `prices: PriceIds = {}` default (`webhook.ts:32`) has no caller
       that omits it either. Possible speculative generality; drop both.
     - [minor] Red runs: the log says the `no_payment_required` half was not run red. The
-      checker ran it above, and it goes red. This is the seventh card in a row closed with
-      an incomplete red-run line (see the 3.1b return). The 3.G gate should turn it into a
-      check.
+      checker ran it above, and it goes red. The red-run line was incomplete at close on
+      2.7, 2.8b, 2.10, 2.11, 3.1a (twice) and now 3.1b twice. The 3.G gate should turn it into
+      a check.
     - [minor] The retry entry names the first entry's doc URLs "as best I can say". That is
       honest but unverified. The comment at `webhook.ts:72-73` ("the customer portal changes
       the price, not the metadata") rests on the previous review, not on a page this card
