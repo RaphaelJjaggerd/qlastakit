@@ -1,0 +1,8 @@
+The model page is `apps/web/src/routes/index.tsx`.
+With a line suffix: `apps/web/src/routes/index.tsx:12` and `apps/web/src/routes/index.tsx:12-14`.
+A folder: `packages/ts/core/src/notes/`.
+A glob is skipped: `apps/web/src/routes/*.tsx` and `apps/web/src/routes/<name>.tsx`.
+A recipe example path that does not exist on purpose: `db/migrations/0002_projects.sql`.
+A gitignored folder is skipped: `references/supastarter/packages/auth`.
+A command is not a path: `mise run check`.
+The API is at http://localhost:8787/api and the docs at http://localhost:8787/api/docs.

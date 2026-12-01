@@ -1,6 +1,7 @@
 import { IconX } from "@tabler/icons-react";
 import {
   Button,
+  buttonVariants,
   cn,
   Sidebar,
   SidebarContent,
@@ -21,13 +22,14 @@ import { useTranslation } from "react-i18next";
 import { hasAuthority } from "@/access";
 import { appConfig } from "@/config/app.config";
 import { findTopLevel, type NavNode, navigationConfig } from "@/config/navigation.config";
+import { OrgSwitcher } from "@/features/orgs/org-switcher";
 import type { Session } from "@/session";
 import { Logo } from "./logo";
 import { NavIcon } from "./nav-icons";
 import { NavUser } from "./nav-user";
 
 // Config paths are plain strings, the router's `to` is a union of real routes.
-type To = "/";
+type To = "/" | "/settings/organization" | "/settings/members";
 
 /** The stacked-side nav: a dark icon rail, plus a secondary panel for `collapse` nodes. */
 export function StackedSideNav({
@@ -69,15 +71,14 @@ export function StackedSideNav({
           <NavIcon icon={node.icon} />
         </Button>
       ) : (
-        <Button
-          variant="ghost"
-          size="icon-lg"
-          className={className}
+        <Link
+          to={node.path as To}
+          onClick={() => setOpenKey(null)}
           aria-label={label}
-          render={<Link to={node.path as To} onClick={() => setOpenKey(null)} />}
+          className={buttonVariants({ variant: "ghost", size: "icon-lg", className })}
         >
           <NavIcon icon={node.icon} />
-        </Button>
+        </Link>
       );
     return (
       <Tooltip key={node.key}>
@@ -103,6 +104,7 @@ export function StackedSideNav({
           >
             <Logo tone="rail" name={t(appConfig.nameKey)} />
           </Link>
+          {session && <OrgSwitcher />}
         </SidebarHeader>
         <SidebarContent>
           <SidebarGroup>

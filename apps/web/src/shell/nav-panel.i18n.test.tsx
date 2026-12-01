@@ -34,6 +34,9 @@ vi.mock("../config/navigation.config", () => ({
   findTopLevel: () => undefined,
 }));
 
+// The switcher needs the router and a query client; this test is about the panel.
+vi.mock("@/features/orgs/org-switcher", () => ({ OrgSwitcher: () => null }));
+
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   Link: ({ children, ...props }: { children?: React.ReactNode }) => (

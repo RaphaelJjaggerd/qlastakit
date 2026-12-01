@@ -8,9 +8,11 @@
 //      paths under gitignored folders (references/, Logs/, .potato/) are skipped.
 //   2. `localhost:8787` not followed by `/api` in *.md, .env.example and *.toml.
 // Exits 1 and lists every hit.
-//   node scripts/check-stale-refs.mjs            check the committed files
-//   node scripts/check-stale-refs.mjs <files..>  check these files (probes); rule 2 applies
-//                                                 to every file given
+//   node scripts/check-stale-refs.mjs            check the committed files, then the fixtures
+//   node scripts/check-stale-refs.mjs <files..>  check these files (probes); both rules
+//                                                 apply to every file given
+// Fixtures: scripts/fixtures/stale-refs/banned.txt holds one banned line per line and every
+// line must be reported; allowed.txt must pass.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -58,7 +60,7 @@ const localTops = (dir) =>
   new Set(tracked(`${dir}/`).map((f) => f.slice(dir.length + 1).split("/")[0]));
 
 const guides = args.length
-  ? args
+  ? []
   : [
       ...new Set([
         ...tracked("AGENTS.md", "README.md", "docs/recipes/*.md", "**/AGENTS.md"),
@@ -66,14 +68,12 @@ const guides = args.length
       ]),
     ];
 const urlFiles = args.length
-  ? args
+  ? []
   : tracked("*.md", ".env.example", "*.toml").filter(
       // history and plan documents quote old URLs on purpose
       (f) =>
         !/^docs\/(TASKS|PRD|PRD_REVIEW|BRIEF|VISION)\.md$/.test(f) && !f.startsWith("docs/adr/"),
     );
-
-const hits = [];
 
 // A token is a repo path when its first segment is a top-level name (root-anchored) or a
 // folder of the guide's own directory (guide-relative). It is stale when no reading exists.
@@ -86,33 +86,62 @@ const isStale = (path, dir, locals) => {
   return !candidates.some((c) => EXAMPLES.has(c) || existsSync(join(root, c)));
 };
 
-for (const file of guides) {
-  const dir = dirname(file).replaceAll("\\", "/");
-  const locals = dir === "." ? new Set() : localTops(dir);
-  const lines = readFileSync(file, "utf8").split("\n");
-  lines.forEach((line, i) => {
-    for (const [, token] of line.matchAll(/`([^`\s]+)`/g)) {
-      const path = token.replace(/:\d+(?:-\d+)?$/, "");
-      if (PLACEHOLDER.test(path)) continue;
-      if (IGNORED_FOLDERS.some((f) => path.startsWith(f))) continue;
-      if (isStale(path, dir, locals)) hits.push(`${file}:${i + 1}: \`${token}\` does not exist`);
-    }
-  });
-}
-
-for (const file of urlFiles) {
-  readFileSync(file, "utf8")
-    .split("\n")
-    .forEach((line, i) => {
-      if (/localhost:8787(?!\/api(?:\/|\b))/.test(line)) {
-        hits.push(`${file}:${i + 1}: localhost:8787 without /api`);
+// Every hit, as "file:line: message". `guideFiles` get rule 1, `urlOnlyFiles` rule 2.
+function check(guideFiles, urlOnlyFiles) {
+  const hits = [];
+  for (const file of guideFiles) {
+    const dir = dirname(file).replaceAll("\\", "/");
+    const locals = dir === "." ? new Set() : localTops(dir);
+    const lines = readFileSync(file, "utf8").split("\n");
+    lines.forEach((line, i) => {
+      for (const [, token] of line.matchAll(/`([^`\s]+)`/g)) {
+        const path = token.replace(/:\d+(?:-\d+)?$/, "");
+        if (PLACEHOLDER.test(path)) continue;
+        if (IGNORED_FOLDERS.some((f) => path.startsWith(f))) continue;
+        if (isStale(path, dir, locals)) hits.push(`${file}:${i + 1}: \`${token}\` does not exist`);
       }
     });
+  }
+  for (const file of urlOnlyFiles) {
+    readFileSync(file, "utf8")
+      .split("\n")
+      .forEach((line, i) => {
+        if (/localhost:8787(?!\/api(?:\/|\b))/.test(line)) {
+          hits.push(`${file}:${i + 1}: localhost:8787 without /api`);
+        }
+      });
+  }
+  return hits;
 }
 
-if (hits.length) {
-  console.log("stale references:");
-  for (const h of hits) console.log(`  ${h}`);
+function fail(title, lines) {
+  console.log(title);
+  for (const l of lines) console.log(`  ${l}`);
   process.exit(1);
 }
+
+if (args.length) {
+  const hits = check(args, args);
+  if (hits.length) fail("stale references:", hits);
+  console.log("stale refs: clean");
+  process.exit(0);
+}
+
+const hits = check(guides, urlFiles);
+if (hits.length) fail("stale references:", hits);
+
+// Self-test: every banned fixture line is reported, no allowed one is.
+const problems = [];
+const banned = "scripts/fixtures/stale-refs/banned.txt";
+const hit = new Set(check([banned], [banned]).map((h) => Number(h.split(":")[1])));
+readFileSync(banned, "utf8")
+  .split("\n")
+  .forEach((line, i) => {
+    if (line.trim() && !hit.has(i + 1))
+      problems.push(`${banned}:${i + 1}: not caught: ${line.trim()}`);
+  });
+const allowed = "scripts/fixtures/stale-refs/allowed.txt";
+for (const h of check([allowed], [allowed])) problems.push(`wrongly flagged: ${h}`);
+if (problems.length) fail("stale refs: FAILED, the check's own fixtures:", problems);
+
 console.log(`stale refs: ${guides.length} guides and ${urlFiles.length} files clean`);

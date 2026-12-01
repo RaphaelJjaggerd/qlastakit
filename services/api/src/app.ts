@@ -4,6 +4,9 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import type { INestApplication } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { toNodeHandler } from "better-auth/node";
+import express from "express";
 import { DocumentBuilder, SwaggerModule, type OpenAPIObject } from "@nestjs/swagger";
 import { randomUUID } from "node:crypto";
 import helmet from "helmet";
@@ -11,7 +14,10 @@ import { cleanupOpenApiDoc } from "nestjs-zod";
 import { pino } from "pino";
 import { pinoHttp } from "pino-http";
 import { AppModule } from "./app.module";
+import type { Auth } from "./auth/auth";
+import { AUTH } from "./auth/session.guard";
 import { type Env, loadEnv } from "./env";
+import { PinoNestLogger } from "./logger";
 
 type Options = {
   env?: Env;
@@ -22,14 +28,25 @@ type Options = {
 // Validates the env first (a bad env throws before anything boots), then builds the app.
 export async function createApp(options: Options = {}): Promise<INestApplication> {
   const env = options.env ?? loadEnv();
-  const app = await NestFactory.create(AppModule, { logger: ["error", "warn"] });
+  const logger = pino({ level: env.LOG_LEVEL }, options.logStream);
+  // bufferLogs holds Nest's early messages until the pino logger is set, so nothing
+  // prints in Nest's plain-text format.
+  // Nest's body parser is off: Better Auth reads the raw body itself, so its handler is
+  // mounted before express.json() below, as the Express integration page says
+  // (https://www.better-auth.com/docs/integrations/express, read 2026-11-24). That page has
+  // no NestJS section; `bodyParser: false` is our own choice so Nest never consumes the body.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env), {
+    bufferLogs: true,
+    bodyParser: false,
+  });
+  app.useLogger(new PinoNestLogger(logger));
   app.setGlobalPrefix("api");
   app.use(helmet());
   // One JSON line per request, tagged with a request id that is also sent back as
   // `x-request-id` (an incoming id is reused, so a proxy's id carries through).
   app.use(
     pinoHttp({
-      logger: pino({ level: env.LOG_LEVEL }, options.logStream),
+      logger,
       genReqId: (req, res) => {
         const incoming = req.headers["x-request-id"];
         const id = typeof incoming === "string" && incoming.length <= 128 ? incoming : randomUUID();
@@ -40,6 +57,14 @@ export async function createApp(options: Options = {}): Promise<INestApplication
   );
   // CORS allowlist; empty by default, so no cross-origin caller is allowed.
   app.enableCors({ origin: env.CORS_ORIGINS });
+  // Better Auth at /api/auth (PRD 2.6), with its own error shape (PRD 3.3).
+  // A route, not a mount path: a mount would strip the prefix Better Auth matches on.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .all("/api/auth/*splat", toNodeHandler(app.get<Auth>(AUTH)));
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: true }));
   SwaggerModule.setup("api/docs", app, () => buildSpec(app), {
     jsonDocumentUrl: "api/openapi.json",
   });

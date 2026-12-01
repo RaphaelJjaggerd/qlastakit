@@ -1,6 +1,6 @@
 // The API baseline (0.5): env validation, error shape, security headers, CORS allowlist,
 // and structured logs with request ids. Each one is proven through the running app.
-import { type ArgumentsHost, HttpException } from "@nestjs/common";
+import { type ArgumentsHost, HttpException, Logger } from "@nestjs/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startApp } from "../test/harness";
 import { loadEnv } from "./env";
@@ -28,6 +28,15 @@ describe("env validation", () => {
   it("refuses to boot the app on a bad env", async () => {
     vi.stubEnv("DATABASE_URL", "");
     await expect(startApp()).rejects.toThrow(/refusing to boot[\s\S]*DATABASE_URL/);
+  });
+
+  it("needs BETTER_AUTH_URL outside development and defaults it only in development", () => {
+    const { BETTER_AUTH_URL: _unset, ...rest } = process.env;
+    expect(() => loadEnv({ ...rest, NODE_ENV: "production" })).toThrow(/BETTER_AUTH_URL/);
+    expect(() => loadEnv({ ...rest, NODE_ENV: "test" })).toThrow(/BETTER_AUTH_URL/);
+    expect(loadEnv({ ...rest, NODE_ENV: "development" }).BETTER_AUTH_URL).toBe(
+      "http://localhost:3000",
+    );
   });
 
   it("boots from the committed .env.example values alone", async () => {
@@ -144,6 +153,16 @@ describe("logs and request ids", () => {
     const id = res.headers.get("x-request-id");
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     await vi.waitFor(() => expect(logged(lines).some((l) => l.req?.id === id)).toBe(true));
+  });
+
+  it("routes Nest's own logger through pino, as one JSON line", async () => {
+    const { lines, logStream } = capture();
+    await start({ env: loadEnv({ ...process.env, LOG_LEVEL: "info" }), logStream });
+    new Logger("probe").log("hello from nest");
+    const parsed = lines.map((l) => JSON.parse(l) as { msg?: string; context?: string });
+    expect(parsed).toContainEqual(
+      expect.objectContaining({ msg: "hello from nest", context: "probe" }),
+    );
   });
 
   it("reuses an incoming request id", async () => {

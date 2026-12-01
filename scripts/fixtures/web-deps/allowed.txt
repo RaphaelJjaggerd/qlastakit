@@ -1,0 +1,5 @@
+"@tanstack/react-query": "^5.0.0",
+import { useQuery } from "@tanstack/react-query";
+// the client is generated, so there is no axios here
+const zustandLike = "a store";
+import { createAuthClient } from "better-auth/react";

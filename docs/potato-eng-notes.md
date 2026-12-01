@@ -95,3 +95,20 @@ One entry per finding: date, what happened, suggested fix.
   resets, and stops without leaving the card `in-progress`. It sets the card back to
   `todo`, and for uncommitted work either logs "partial work left uncommitted, limit hit"
   on the card or stashes it under a named stash, so the owner can decide whether to keep it.
+
+## 2026-11-30: run-tasks.sh, card 2.6a retry
+
+- The builder's retry did all the fixes but stopped `in-progress`, uncommitted, saying it
+  could not run `scripts/verify.sh`. Cause, from its transcript: it had `cd`'d into
+  `services/api` and the shell stayed there, so every launch missed the allow rules
+  (`Bash(bash scripts/*)`, `Bash(scripts/verify.sh)`): `bash ../../scripts/verify.sh` and
+  the absolute path do not match the pattern, `cd ../.. && scripts/verify.sh` needs `cd`,
+  and its PowerShell try (`Set-Location ...; bash scripts/verify.sh`) has no allow rules at
+  all. The `mise run db-up` it needed was refused the same way (`cd ... && mise ...`). The
+  owner's session ran verify, closed the card. Fix in potato-eng: `/task` tells the builder
+  to run commands from the repo root and never `cd` into a package (use `pnpm --filter` or
+  a path argument instead); or the starting allow list adds `Bash(cd:*)` so a
+  `cd <root> && <allowed command>` compound passes; and the loop stops with "verify could
+  not run" rather than "a card is blocked", since the card was not blocked. Fixed here with
+  `Bash(cd:*)` (owner's choice, 2026-11-30); the guard hook still blocks push and
+  recursive `rm`.

@@ -20,12 +20,76 @@ const schema = z.object({
         .filter(Boolean),
     ),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  // Better Auth (PRD 2.3). The URL is the public origin the browser uses (it is also the
+  // trusted origin for cookie requests); the secret signs cookies. The .env.example value
+  // is for local dev and tests only. Only development may leave the URL out (checked below).
+  BETTER_AUTH_URL: z.url().optional(),
+  BETTER_AUTH_SECRET: z.string().min(32),
+  // Better Auth's rate limiter on every auth route, stored in Postgres (PRD 2.3). On unless
+  // switched off: .env.example turns it off for local dev, the test run and the smoke run
+  // (every request there comes from one IP); the tests that prove the limits turn it on.
+  AUTH_RATE_LIMIT: z.stringbool().default(true),
+  // The request header that carries the real client IP behind the proxies (PRD 2.3). Without
+  // it every request arrives from the proxy's address. The default works only behind a proxy
+  // that sets or appends x-forwarded-for; task 4.3 sets Better Auth's trustedProxies.
+  TRUSTED_IP_HEADER: z.string().min(1).default("x-forwarded-for"),
+  // Auth email caps per hour (PRD 2.3): per address, counted per type (verification, reset),
+  // and per client IP across all auth emails. .env.example raises them for local dev, the
+  // test run and the smoke run (one address or IP sends many); the cap tests set their own.
+  AUTH_EMAIL_ADDRESS_MAX: z.coerce.number().int().min(1).default(3),
+  AUTH_EMAIL_IP_MAX: z.coerce.number().int().min(1).default(10),
+  // Most orgs one user can belong to, personal org and joined orgs included (PRD 2.3).
+  ORGANIZATION_LIMIT: z.coerce.number().int().min(1).default(5),
+  // Invite caps (PRD 2.3): per recipient address per hour, and per org per day.
+  INVITE_ADDRESS_HOUR_MAX: z.coerce.number().int().min(1).default(3),
+  INVITE_ORG_DAY_MAX: z.coerce.number().int().min(1).default(20),
+  // Email (PRD 2.4): `console` prints a line and saves the HTML; `resend` sends for real.
+  EMAIL_ADAPTER: z.enum(["console", "resend"]).default("console"),
+  // Where the console adapter saves emails (gitignored). Relative to the API's cwd.
+  EMAIL_CONSOLE_DIR: z.string().min(1).default(".emails"),
+  // Required only when EMAIL_ADAPTER=resend (checked below).
+  EMAIL_FROM: z.string().optional(),
+  RESEND_API_KEY: z.string().optional(),
 });
 
-export type Env = z.infer<typeof schema>;
+// Cross-field rules: a provider's keys only when it is selected, and no stand-in adapter
+// in production (verification and reset emails would vanish without an error).
+const checked = schema
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV !== "development" && !env.BETTER_AUTH_URL) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["BETTER_AUTH_URL"],
+        message: "required outside development (the public origin of the app)",
+      });
+    }
+    if (env.EMAIL_ADAPTER === "resend") {
+      for (const key of ["EMAIL_FROM", "RESEND_API_KEY"] as const) {
+        if (!env[key])
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: `required when EMAIL_ADAPTER=resend`,
+          });
+      }
+    }
+    if (env.NODE_ENV === "production" && env.EMAIL_ADAPTER === "console") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["EMAIL_ADAPTER"],
+        message: "must not be console when NODE_ENV=production (emails would never be sent)",
+      });
+    }
+  })
+  .transform((env) => ({
+    ...env,
+    BETTER_AUTH_URL: env.BETTER_AUTH_URL ?? "http://localhost:3000",
+  }));
+
+export type Env = z.output<typeof checked>;
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
-  const parsed = schema.safeParse(source);
+  const parsed = checked.safeParse(source);
   if (!parsed.success) {
     const problems = parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`);
     throw new Error(`Invalid environment, refusing to boot:\n${problems.join("\n")}`);

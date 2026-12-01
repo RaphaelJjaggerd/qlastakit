@@ -24,6 +24,10 @@ export const appConfig = {
   /** Where a signed-in user lands, and where the logo links. */
   authenticatedEntryPath: "/",
   signInPath: "/sign-in",
+  /** Where the emailed verification link lands once the API has checked the token. */
+  emailVerifiedPath: "/sign-in?verified=1",
+  /** Where the emailed reset link lands (with `?token=`, or `?error=`) once the API has checked it. */
+  resetPasswordPath: "/reset-password",
   /** Layout for any route whose static data does not name one. */
   defaultLayout: "stacked-side" as LayoutKey,
 } as const;

@@ -1,5 +1,9 @@
-// The session behind an interface. 2.4a replaces the stub with Better Auth's session
-// (httpOnly cookie, read through the server-side before-load check).
+// The session behind an interface, backed by Better Auth's httpOnly cookie session.
+import { createServerOnlyFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
+import { appConfig } from "@/config/app.config";
+import type { WebAuthClient } from "./auth-client";
+
 export type Role = "owner" | "admin" | "member";
 
 export interface Session {
@@ -7,31 +11,173 @@ export interface Session {
   authority: Role[];
 }
 
-export interface SessionSource {
-  get(): Promise<Session | null>;
-  /** The placeholder sign-in route calls this; 2.4a replaces it with the real form. */
-  signIn(): Promise<void>;
-  signOut(): Promise<void>;
+export interface OrgSummary {
+  id: string;
+  name: string;
 }
 
-const stubUser: Session = {
-  user: { name: "Stub User", email: "stub@example.com" },
-  authority: ["owner"],
-};
+export interface SessionSource {
+  get(): Promise<Session | null>;
+  signOut(): Promise<void>;
+  /** Resolve to Better Auth's error code on failure (`""` when it sent none), null on success. */
+  signIn(email: string, password: string, callbackURL?: string): Promise<string | null>;
+  signUp(
+    name: string,
+    email: string,
+    password: string,
+    callbackURL?: string,
+  ): Promise<string | null>;
+  /** Accepts an invitation for the signed-in user. Resolves to the error code, null on success. */
+  acceptInvitation(invitationId: string): Promise<string | null>;
+  /** Asks for a reset email. The API answers the same for any address, so success says nothing about it. */
+  requestPasswordReset(email: string): Promise<string | null>;
+  /** Sets the new password with the token from the emailed link. */
+  resetPassword(token: string, newPassword: string): Promise<string | null>;
+  /** The user's orgs and the active one (null when the session has none). */
+  organizations(): Promise<{ orgs: OrgSummary[]; activeId: string | null }>;
+  /** Creates an org and makes it active. Resolves to the error code, null on success. */
+  createOrganization(name: string): Promise<string | null>;
+  setActiveOrganization(organizationId: string): Promise<string | null>;
+  renameOrganization(organizationId: string, name: string): Promise<string | null>;
+  /** The active org's members. */
+  members(): Promise<MemberSummary[]>;
+  /** Resolves to the error code, null on success. */
+  updateMemberRole(memberId: string, role: "admin" | "member"): Promise<string | null>;
+  removeMember(memberId: string): Promise<string | null>;
+}
+
+export interface MemberSummary {
+  id: string;
+  name: string;
+  email: string;
+  roles: Role[];
+  /** The signed-in user's own membership. */
+  self: boolean;
+}
+
+// Better Auth wants a slug; v1 has none in URLs (PRD 3.2), so it is the name's slug plus a
+// random suffix that keeps same-name orgs apart.
+function slugFor(name: string): string {
+  const base = name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `${base || "org"}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+// On the server the before-load check has no browser cookie of its own: forward the one on
+// the incoming request (PRD 3.3). In the browser the cookie goes with the request itself.
+// Server-only, not a server function: a server function is a public RPC endpoint any page
+// script can call, and it would hand the httpOnly session token back to the browser.
+const incomingCookie = createServerOnlyFn(() => getRequestHeader("cookie") ?? null);
+
+function forwardedHeaders(): Record<string, string> {
+  if (typeof window !== "undefined") return {};
+  const cookie = incomingCookie();
+  return cookie ? { cookie } : {};
+}
+
+const allRoles: readonly string[] = ["owner", "admin", "member"];
+
+// Better Auth stores a member's role as a string, comma-separated when there are several.
+function roles(role: unknown): Role[] {
+  if (typeof role !== "string") return [];
+  return role.split(",").filter((r): r is Role => allRoles.includes(r));
+}
 
 /**
- * Stub until 2.4a. Signed in by default so the notes page and the smoke test keep working.
- * It is module state, which is fine for a stub and wrong for a real session.
+ * Reads the session from Better Auth. The authority is the active member's org role (PRD 2.3),
+ * so a route that names roles passes only for them.
  */
-export function createStubSession(initial: Session | null = stubUser): SessionSource {
-  let current = initial;
+export function createAuthSession(client: WebAuthClient): SessionSource {
   return {
-    get: async () => current,
-    signIn: async () => {
-      current = initial ?? stubUser;
+    get: async () => {
+      const { data } = await client.getSession({
+        fetchOptions: { headers: forwardedHeaders() },
+      });
+      if (!data) return null;
+      // The active member's role comes with the session (PRD 3.3). No active org, or a
+      // refused call (a removed member), leaves no roles.
+      const active = data.session.activeOrganizationId
+        ? await client.organization.getActiveMember({
+            fetchOptions: { headers: forwardedHeaders() },
+          })
+        : null;
+      return {
+        user: { name: data.user.name, email: data.user.email },
+        authority: roles(active?.data?.role),
+      };
     },
     signOut: async () => {
-      current = null;
+      await client.signOut();
+    },
+    signIn: async (email, password, callbackURL = appConfig.emailVerifiedPath) => {
+      // The callback is for the fresh link an unverified attempt sends.
+      const { error } = await client.signIn.email({ email, password, callbackURL });
+      return error ? (error.code ?? "") : null;
+    },
+    signUp: async (name, email, password, callbackURL = appConfig.emailVerifiedPath) => {
+      // No session comes back: the address must be verified first (PRD 2.3).
+      const { error } = await client.signUp.email({ name, email, password, callbackURL });
+      return error ? (error.code ?? "") : null;
+    },
+    acceptInvitation: async (invitationId) => {
+      const { error } = await client.organization.acceptInvitation({ invitationId });
+      return error ? (error.code ?? "") : null;
+    },
+    requestPasswordReset: async (email) => {
+      const { error } = await client.requestPasswordReset({
+        email,
+        redirectTo: appConfig.resetPasswordPath,
+      });
+      return error ? (error.code ?? "") : null;
+    },
+    resetPassword: async (token, newPassword) => {
+      const { error } = await client.resetPassword({ token, newPassword });
+      return error ? (error.code ?? "") : null;
+    },
+    organizations: async () => {
+      const [list, current] = await Promise.all([client.organization.list(), client.getSession()]);
+      return {
+        orgs: (list.data ?? []).map((o) => ({ id: o.id, name: o.name })),
+        activeId: current.data?.session.activeOrganizationId ?? null,
+      };
+    },
+    createOrganization: async (name) => {
+      const { error } = await client.organization.create({ name, slug: slugFor(name) });
+      return error ? (error.code ?? "") : null;
+    },
+    setActiveOrganization: async (organizationId) => {
+      const { error } = await client.organization.setActive({ organizationId });
+      return error ? (error.code ?? "") : null;
+    },
+    renameOrganization: async (organizationId, name) => {
+      const { error } = await client.organization.update({ organizationId, data: { name } });
+      return error ? (error.code ?? "") : null;
+    },
+    members: async () => {
+      const [list, current] = await Promise.all([
+        client.organization.listMembers(),
+        client.getSession(),
+      ]);
+      const me = current.data?.user.id;
+      return (list.data?.members ?? []).map((m) => ({
+        id: m.id,
+        name: m.user.name,
+        email: m.user.email,
+        roles: roles(m.role),
+        self: m.userId === me,
+      }));
+    },
+    updateMemberRole: async (memberId, role) => {
+      const { error } = await client.organization.updateMemberRole({ memberId, role });
+      return error ? (error.code ?? "") : null;
+    },
+    removeMember: async (memberId) => {
+      const { error } = await client.organization.removeMember({ memberIdOrEmail: memberId });
+      return error ? (error.code ?? "") : null;
     },
   };
 }

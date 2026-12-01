@@ -1,6 +1,6 @@
-// The guard and layout tests the PRD (3.5) names, run against the stub session. The guard
-// tests use the real route tree (the denied one a small tree of its own, since no real route
-// needs an authority yet). The layout tests render with `renderToString`, which runs no
+// The guard and layout tests the PRD (3.5) names, run against the real Better Auth client (its
+// network answered by a fake fetch). The guard tests use the real route tree (the denied one a
+// small tree of its own, since no real route needs an authority yet). The layout tests render with `renderToString`, which runs no
 // effects, so the markup is the first render; RTL `render()` flushes effects before it returns
 // and could not tell a derived layout from one an effect writes.
 import { render, screen } from "@testing-library/react";
@@ -18,7 +18,8 @@ import { loadSession, protect, type RouterContext } from "../access";
 import { getRouter } from "../router";
 import { RouteError } from "./access-denied";
 import { PageContainer } from "./page-container";
-import { createStubSession, type Session } from "../session";
+import type { Session } from "../session";
+import { sessionFor } from "../test-session";
 
 // The notes page talks to the API; the shell tests do not need it.
 vi.mock("@qlastakit/api-client", async (importOriginal) => ({
@@ -26,13 +27,14 @@ vi.mock("@qlastakit/api-client", async (importOriginal) => ({
   configureApi: () => {},
 }));
 
+// Real sessions carry no roles until 2.6b, so this one has none either.
 const member: Session = {
   user: { name: "Mia Member", email: "mia@example.com" },
-  authority: ["member"],
+  authority: [],
 };
 
 async function loaded(path: string, session: Session | null) {
-  const router = getRouter(createStubSession(session));
+  const router = getRouter(sessionFor(session));
   router.update({
     context: router.options.context,
     history: createMemoryHistory({ initialEntries: [path] }),
@@ -72,7 +74,7 @@ test("a session without the authority sees access denied, not the page", async (
   const router = createRouter({
     routeTree: root.addChildren([secret]),
     history: createMemoryHistory({ initialEntries: ["/admin"] }),
-    context: { sessionSource: createStubSession(member) },
+    context: { sessionSource: sessionFor(member) },
     defaultErrorComponent: RouteError,
   });
   render(<RouterProvider router={router} />);
