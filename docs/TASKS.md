@@ -5063,6 +5063,22 @@ Ref: supastarter (study): payments, storage, AI.
     decisions: the check reads the schema by regex, not by importing `env.ts`, so a key
     read outside the `NAME: z...` shape (e.g. a bare `process.env.X`) is not seen. Stubs:
     none. Wishes: none.
+  - Review: approved 2026-12-01 (verify passes; the checker's own red runs below). Spec: the
+    checker added `REVIEW_PROBE_KEY` to `env.ts` and a temporary
+    `apps/web/src/review-probe.ts` reading `import.meta.env.VITE_REVIEW_PROBE`.
+    `node scripts/check-env-example.mjs` exited 1 naming both keys. After both probes were
+    reverted (tree clean), it passes. Test files are excluded on purpose:
+    `root-env.test.ts` reads `VITE_ROOT_ENV_TEST`, which is not listed. The fixtures follow
+    the existing `scripts/fixtures/<check>/` shape. Standards: none.
+    - [minor] Spec: the `VITE_` scan covers only `apps/web/src`. A key read in
+      `apps/web/vite.config.ts` or `apps/web/root-env.ts` would be missed. No web code reads
+      a `VITE_` key today, so on the repo this branch passes with nothing to check. Only the
+      inline self-test case and this review's probe exercise it.
+    - [minor] Log: the open decision names only bare `process.env.X` in the API. Web
+      server-side `process.env` reads (`apps/web/src/api-url.ts:4` `API_INTERNAL_URL`,
+      `apps/web/root-env.ts` `NO_ROOT_ENV`) are not checked either. The card asked only for
+      `VITE_` keys, and `API_INTERNAL_URL` is listed, so this is a gap to know about, not a
+      miss.
 
 ## 3.0b Web handling of not_a_member
 - Read: PRD §3.2
