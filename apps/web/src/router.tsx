@@ -11,8 +11,12 @@ import { RouteError } from "./shell/access-denied";
 
 configureApi(typeof window === "undefined" ? serverApiUrl() : "/api");
 
-export function getRouter(sessionSource: SessionSource = createAuthSession(createWebAuthClient())) {
-  const onNotAMember = createNotAMemberHandler(sessionSource, () => window.location.reload());
+export function getRouter(
+  sessionSource: SessionSource = createAuthSession(createWebAuthClient()),
+  // Test seam: jsdom cannot stub `window.location.reload`.
+  reload: () => void = () => window.location.reload(),
+) {
+  const onNotAMember = createNotAMemberHandler(sessionSource, reload);
   const queryClient = new QueryClient({
     queryCache: new QueryCache({ onError: (error) => void onNotAMember(error) }),
     mutationCache: new MutationCache({ onError: (error) => void onNotAMember(error) }),

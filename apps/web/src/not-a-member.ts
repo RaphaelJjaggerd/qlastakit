@@ -15,7 +15,8 @@ export function isNotAMember(error: unknown): boolean {
 /**
  * Returns the handler for failed queries and mutations. Several requests can fail together, so
  * the recovery runs once. When the personal org cannot be set there is no reload: the same
- * error would come back and loop.
+ * error would come back and loop. A failed or rejected activation is not final: the next
+ * not_a_member error may try again (it never reloads on failure, so there is no loop).
  */
 export function createNotAMemberHandler(
   source: Pick<SessionSource, "activatePersonalOrganization">,
@@ -24,9 +25,15 @@ export function createNotAMemberHandler(
   let running: Promise<void> | null = null;
   return (error) => {
     if (!isNotAMember(error)) return Promise.resolve();
-    running ??= source.activatePersonalOrganization().then((ok) => {
-      if (ok) reload();
-    });
+    running ??= source
+      .activatePersonalOrganization()
+      .catch(() => false)
+      .then((ok) => {
+        if (ok) reload();
+      })
+      .finally(() => {
+        running = null;
+      });
     return running;
   };
 }

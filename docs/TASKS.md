@@ -5088,7 +5088,7 @@ Ref: supastarter (study): payments, storage, AI.
   2.8b); nothing else in Phase 3 owns it.
 - Done when: runtime: removing a member who is signed in elsewhere leaves that session on a
   working page after its next request; a web test covers the branch, seen red first.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-12-01: done. Built: `apps/web/src/not-a-member.ts` (`isNotAMember`,
@@ -5142,15 +5142,42 @@ Ref: supastarter (study): payments, storage, AI.
       (`contracts/clients/ts/src/gen/client/client.gen.ts:198`, `throwOnError: true` in the
       query options); a failed activation leaves the page's own `notes.error` text, not a
       raw error.
+  - 2026-12-01 (retry 1): done. Fixed every `[must]` and both `[minor]`.
+    - Runtime criterion: new smoke test `a removed member signed in elsewhere recovers onto
+      their personal org` in `e2e/smoke.spec.mts` (`pnpm smoke`). Owner and member are
+      signed up and verified through the API; the owner creates a team org and invites; the
+      member accepts and opens the page in a browser showing the team org; the owner removes
+      them; the member adds a note in the open page. The page lands on `Organization:
+      Removed Tester` (the personal org) and a second note add succeeds. Result: 2 passed.
+      Red: with both `onError` lines removed from `router.tsx`, the same run failed (the
+      org button never appeared), then restored. This also meets card 3.0c.
+    - Wiring test `apps/web/src/router.test.tsx` (query and mutation failing with
+      `not_a_member` reach `activatePersonalOrganization` and reload; `getRouter` gained an
+      optional `reload` argument as the test seam, because jsdom cannot stub
+      `window.location.reload`). Session tests in `session.test.ts` (the `personal` flag
+      survives the client's parse and picks the right org; false and no `setActive` when none
+      is personal). Red against behaviour: the router tests failed with the `onError` lines
+      removed and the session tests failed with `personal === true` flipped to `false`; the
+      retry tests failed against the old handler. All reverted, then green.
+    - Latch decision: `running` is now cleared when the attempt settles, and a rejected
+      activation counts as failure (no reload, no unhandled rejection). A later
+      `not_a_member` may retry; with no reload on failure there is no loop.
+    - Card/PRD difference taken: the card says "switch to another organization or show the
+      create-organization screen"; the code follows PRD §3.2 (set the personal org active,
+      reload), and the PRD wins.
+    - `scripts/verify.sh` passes. Stubs: none. Wishes: none.
 
 ## 3.0c Smoke: removed member recovers
 - Read: PRD §3.2
 - Build: a Playwright smoke with two sessions: remove the second user from an org they have
   active; their next request lands on a working page in their personal org.
 - Done when: the smoke passes; it fails red if the handler in `not-a-member.ts` is removed.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-12-01: done, built under 3.0b's retry (the smoke was needed for its runtime
+    criterion). See the 3.0b log. Red was shown by removing the `onError` wiring in
+    `router.tsx` (the handler is attached there), not by deleting `not-a-member.ts`.
 
 ## 3.1a Payments and checkout
 - Read: PRD §2.4, §3.2

@@ -59,4 +59,28 @@ describe("createNotAMemberHandler", () => {
     expect(activate).toHaveBeenCalledTimes(1);
     expect(reload).toHaveBeenCalledTimes(1);
   });
+
+  it("tries again on a later error after a failed activation", async () => {
+    const activate = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const reload = vi.fn();
+    const handle = createNotAMemberHandler({ activatePersonalOrganization: activate }, reload);
+    await handle(notAMember);
+    expect(reload).not.toHaveBeenCalled();
+    await handle(notAMember);
+    expect(activate).toHaveBeenCalledTimes(2);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("treats a rejected activation as a failure: no reload, no throw, retry allowed", async () => {
+    const activate = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValueOnce(true);
+    const reload = vi.fn();
+    const handle = createNotAMemberHandler({ activatePersonalOrganization: activate }, reload);
+    await expect(handle(notAMember)).resolves.toBeUndefined();
+    expect(reload).not.toHaveBeenCalled();
+    await handle(notAMember);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
 });
