@@ -5624,7 +5624,7 @@ Ref: supastarter (study): payments, storage, AI.
 - Done when: API tests reject a wrong type at signing, delete an oversize object after
   upload, and refuse a member signing or saving an org logo; runtime: both images upload
   and display.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-12-02: Built signed-URL uploads. Core `uploads/` (`StorageAdapter` port, schemas,
@@ -5731,6 +5731,28 @@ Ref: supastarter (study): payments, storage, AI.
     Reference (study mode, nothing copied): the reuse and port checks do not apply. All three
     reference defects in `docs/references/supastarter.md:87-90` are avoided: keys are scoped
     to the user or org, the content type is signed, and size limits apply at sign and at save.
+  - 2026-12-02 (retry 2): Fixed every `[must]` and `[minor]` of the return except the red-run
+    note (3.G) and the replay note (owner's call).
+    Spec [must] (fake adapter): took Option 1. The fake now keeps the bytes of a PUT
+    (`receive`/`read`), and `app.ts` mounts `/api/fake-storage/*` (PUT stores, GET serves) only
+    when the adapter is the fake (`isFakeStorage`); the boot refusal keeps it out of
+    production. The fake's public base is now `${BETTER_AUTH_URL}/api/fake-storage`, so the
+    browser's PUT goes through the web proxy to the API. Test added in `uploads.api.test.ts`:
+    PUT bytes to the route, save, read them back with the type, 404 for an unknown key.
+    `e2e/uploads.spec.mts` no longer skips: `pnpm smoke` ran it on the fake adapter (3 passed,
+    the upload spec among them, no console errors), so the default dev path works. The
+    SMOKE_STORAGE=s3 run still selects the container (not re-run this session).
+    Standards [must]: bucket setup moved into `adapters/storage/adapter.ts` as
+    `initBucket(client, bucket)`; `storage-init.ts` only calls it and no longer imports the SDK.
+    Minors: dropped the `expect(orgId)` line and the unused member in the oversize-logo test
+    (new `ownedOrg()` helper); the `storage:up` sweep found only the one comment, now fixed;
+    `.env.example`, the spec and `playwright.config.mts` now say `storage:init` needs
+    `STORAGE_ADAPTER=s3` in `.env` or the shell.
+    Not done: the new PUT/read test has no red run (I did not remove the route and re-run it).
+    The 3.G red-run check and the content-length replay hardening are left for 3.G and the owner.
+    Verify: `scripts/verify.sh` ran in full and passed (typecheck, lint, checks, tests, contract
+    up to date). `pnpm smoke`: 3 passed.
+    Stubs: none. Wishes: none.
 
 ## 3.2 Billing page
 - Non-blocking (owner, 2026-12-02): built and closed on the `fake` payments adapter; the

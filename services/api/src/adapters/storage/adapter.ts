@@ -2,8 +2,10 @@
 // (R2 in production, a local S3 container in dev). They implement core's StorageAdapter; only
 // this file knows the AWS SDK.
 import {
+  CreateBucketCommand,
   DeleteObjectCommand,
   HeadObjectCommand,
+  PutBucketPolicyCommand,
   PutObjectCommand,
   S3Client,
   S3ServiceException,
@@ -20,10 +22,14 @@ export interface FakeStorage extends StorageAdapter {
   put(key: string, object: { size: number; contentType: string }): void;
   /** Test helper: whether an object exists at the key. */
   has(key: string): boolean;
+  /** Stores the bytes a browser PUT to the signed URL (served by the API's fake-storage route). */
+  receive(key: string, bytes: Buffer, contentType: string): void;
+  /** The bytes and type stored by `receive`, for the fake-storage read route. */
+  read(key: string): { bytes: Buffer; contentType: string } | null;
 }
 
 export function createFakeStorageAdapter(options: { publicBase: string }): FakeStorage {
-  const objects = new Map<string, { size: number; contentType: string }>();
+  const objects = new Map<string, { size: number; contentType: string; bytes?: Buffer }>();
   return {
     async signUpload({ key, contentType }) {
       return {
@@ -31,7 +37,8 @@ export function createFakeStorageAdapter(options: { publicBase: string }): FakeS
       };
     },
     async head(key) {
-      return objects.get(key) ?? null;
+      const object = objects.get(key);
+      return object ? { size: object.size, contentType: object.contentType } : null;
     },
     async remove(key) {
       objects.delete(key);
@@ -39,7 +46,50 @@ export function createFakeStorageAdapter(options: { publicBase: string }): FakeS
     publicUrl: (key) => `${options.publicBase}/${key}`,
     put: (key, object) => void objects.set(key, object),
     has: (key) => objects.has(key),
+    receive: (key, bytes, contentType) =>
+      void objects.set(key, { size: bytes.length, contentType, bytes }),
+    read(key) {
+      const object = objects.get(key);
+      return object?.bytes ? { bytes: object.bytes, contentType: object.contentType } : null;
+    },
   };
+}
+
+/** Whether the adapter is the in-memory fake (only it has a route to PUT to and read from). */
+export function isFakeStorage(adapter: StorageAdapter): adapter is FakeStorage {
+  return "receive" in adapter;
+}
+
+/**
+ * Bucket setup for a local S3 container: creates the bucket if missing and lets anyone read its
+ * objects (avatars and logos are public, PRD 2.4). Safe to run twice; returns whether it created.
+ */
+export async function initBucket(client: S3Client, bucket: string): Promise<{ created: boolean }> {
+  let created = true;
+  try {
+    await client.send(new CreateBucketCommand({ Bucket: bucket }));
+  } catch (err) {
+    const name = (err as { name?: string }).name;
+    if (name !== "BucketAlreadyOwnedByYou" && name !== "BucketAlreadyExists") throw err;
+    created = false;
+  }
+  await client.send(
+    new PutBucketPolicyCommand({
+      Bucket: bucket,
+      Policy: JSON.stringify({
+        Version: "2012-10-17",
+        Statement: [
+          {
+            Effect: "Allow",
+            Principal: "*",
+            Action: ["s3:GetObject"],
+            Resource: [`arn:aws:s3:::${bucket}/*`],
+          },
+        ],
+      }),
+    }),
+  );
+  return { created };
 }
 
 export function createS3StorageAdapter(options: {
@@ -109,5 +159,6 @@ export function createStorageAdapter(
       publicBase: env.S3_PUBLIC_URL!.replace(/\/$/, ""),
     });
   }
-  return createFakeStorageAdapter({ publicBase: `${env.BETTER_AUTH_URL}/fake-storage` });
+  // Served by the API's own /api/fake-storage route (see app.ts), through the web proxy in dev.
+  return createFakeStorageAdapter({ publicBase: `${env.BETTER_AUTH_URL}/api/fake-storage` });
 }

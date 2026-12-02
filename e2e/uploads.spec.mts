@@ -2,10 +2,10 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
-// Card 3.4 runtime check: the avatar and the org logo upload to the local S3 container and
-// display. Needs the container and bucket (`pnpm db:up`, `pnpm storage:init`) and
-// SMOKE_STORAGE=s3; skipped otherwise, since CI has no container.
-test.skip(process.env.SMOKE_STORAGE !== "s3", "needs SMOKE_STORAGE=s3 and the local S3 container");
+// Card 3.4 runtime check: the avatar and the org logo upload and display. By default this runs
+// on the fake adapter (the API's /api/fake-storage route). With SMOKE_STORAGE=s3 it runs
+// against the local S3 container instead: `STORAGE_ADAPTER=s3` in `.env` or the shell, then
+// `pnpm db:up` and `pnpm storage:init`.
 
 // A real 1x1 PNG.
 const PNG = Buffer.from(

@@ -15,6 +15,8 @@ import { pino } from "pino";
 import { pinoHttp } from "pino-http";
 import type { StorageAdapter } from "@qlastakit/core";
 import { AppModule } from "./app.module";
+import { isFakeStorage } from "./adapters/storage/adapter";
+import { STORAGE_ADAPTER } from "./adapters/storage/storage.module";
 import type { Auth } from "./auth/auth";
 import { AUTH } from "./auth/session.guard";
 import { type Env, loadEnv } from "./env";
@@ -71,6 +73,31 @@ export async function createApp(options: Options = {}): Promise<INestApplication
     .all("/api/auth/*splat", toNodeHandler(app.get<Auth>(AUTH)));
   // Stripe signs the exact bytes it sends, so its webhook route gets the raw body (3.1b).
   app.use("/api/webhooks/stripe", express.raw({ type: "application/json", limit: "1mb" }));
+  // The fake storage adapter has no bucket, so the API takes the browser's PUT and serves the
+  // read itself. Only the fake has this route; the boot refusal keeps it out of production.
+  const storage = app.get<StorageAdapter>(STORAGE_ADAPTER);
+  if (isFakeStorage(storage)) {
+    const fakeKey = (path: string) => decodeURIComponent(path.replace(/^\//, ""));
+    app.use(
+      "/api/fake-storage",
+      express.raw({ type: () => true, limit: "3mb" }),
+      (req: express.Request, res: express.Response) => {
+        const key = fakeKey(req.path);
+        if (req.method === "PUT") {
+          const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+          storage.receive(key, bytes, req.headers["content-type"] ?? "application/octet-stream");
+          res.status(200).end();
+          return;
+        }
+        const object = req.method === "GET" ? storage.read(key) : null;
+        if (!object) {
+          res.status(404).end();
+          return;
+        }
+        res.type(object.contentType).send(object.bytes);
+      },
+    );
+  }
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   SwaggerModule.setup("api/docs", app, () => buildSpec(app), {

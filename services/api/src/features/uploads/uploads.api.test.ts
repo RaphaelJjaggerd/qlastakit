@@ -38,16 +38,22 @@ async function activeOrg(cookie: string, orgId: string) {
   expect(set.status).toBe(200);
 }
 
-// A user who owns a fresh active org, and a second user who is a member of it with `role`.
-async function orgWith(role: string) {
+// A user who owns a fresh active org.
+async function ownedOrg() {
   const owner = await signUpUser(app.baseUrl);
   const org = await createOrg(app.baseUrl, owner.cookie, "Logo Co");
   const orgId = org.body.id!;
   await activeOrg(owner.cookie, orgId);
+  return { orgId, owner: owner.cookie };
+}
+
+// The same org plus a second user who is a member of it with `role`.
+async function orgWith(role: string) {
+  const { orgId, owner } = await ownedOrg();
   const other = await signUpUser(app.baseUrl);
   await sql`insert into member (organization_id, user_id, role) values (${orgId}, ${await userId(other.email)}, ${role})`;
   await activeOrg(other.cookie, orgId);
-  return { orgId, owner: owner.cookie, other: other.cookie };
+  return { orgId, owner, other: other.cookie };
 }
 
 describe("avatar", () => {
@@ -107,6 +113,24 @@ describe("avatar", () => {
     expect(await imageOf(id)).toBeNull();
   });
 
+  it("takes the browser's PUT on the fake route, saves it and serves it back", async () => {
+    const { cookie, email } = await signUpUser(app.baseUrl);
+    const id = await userId(email);
+    const bytes = Buffer.from("not really a png");
+    const put = await fetch(`${app.baseUrl}/fake-storage/avatars/${id}?fake_upload=1`, {
+      method: "PUT",
+      headers: { "content-type": "image/png" },
+      body: bytes,
+    });
+    expect(put.status).toBe(200);
+    expect((await postAuthed(app.baseUrl, cookie, "/uploads/avatar/save", {})).status).toBe(201);
+    const read = await fetch(`${app.baseUrl}/fake-storage/avatars/${id}`);
+    expect(read.status).toBe(200);
+    expect(read.headers.get("content-type")).toContain("image/png");
+    expect(Buffer.from(await read.arrayBuffer())).toEqual(bytes);
+    expect((await fetch(`${app.baseUrl}/fake-storage/avatars/nobody`)).status).toBe(404);
+  });
+
   it("refuses to save when nothing was uploaded", async () => {
     const { cookie } = await signUpUser(app.baseUrl);
     const save = await postAuthed(app.baseUrl, cookie, "/uploads/avatar/save", {});
@@ -117,11 +141,10 @@ describe("avatar", () => {
 
 describe("org logo", () => {
   it("refuses a member signing a logo", async () => {
-    const { orgId, other } = await orgWith("member");
+    const { other } = await orgWith("member");
     const res = await postAuthed(app.baseUrl, other, "/uploads/org-logo/sign", PNG);
     expect(res.status).toBe(403);
     expect(await errorCode(res)).toBe("forbidden");
-    expect(orgId).toBeTruthy();
   });
 
   it("refuses a member saving a logo, even with an object uploaded, and leaves it unset", async () => {
@@ -150,7 +173,7 @@ describe("org logo", () => {
   });
 
   it("deletes an oversize logo at save and clears the saved URL", async () => {
-    const { orgId, owner } = await orgWith("member");
+    const { orgId, owner } = await ownedOrg();
     storage.put(`org-logos/${orgId}`, { size: 1000, contentType: "image/webp" });
     expect((await postAuthed(app.baseUrl, owner, "/uploads/org-logo/save", {})).status).toBe(201);
     storage.put(`org-logos/${orgId}`, { size: 5 * 1024 * 1024, contentType: "image/webp" });
