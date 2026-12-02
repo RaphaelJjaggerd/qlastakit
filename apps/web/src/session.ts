@@ -7,13 +7,14 @@ import type { WebAuthClient } from "./auth-client";
 export type Role = "owner" | "admin" | "member";
 
 export interface Session {
-  user: { name: string; email: string };
+  user: { name: string; email: string; image?: string | null };
   authority: Role[];
 }
 
 export interface OrgSummary {
   id: string;
   name: string;
+  logo?: string | null;
 }
 
 export interface SessionSource {
@@ -115,7 +116,7 @@ export function createAuthSession(client: WebAuthClient): SessionSource {
           })
         : null;
       return {
-        user: { name: data.user.name, email: data.user.email },
+        user: { name: data.user.name, email: data.user.email, image: data.user.image },
         authority: roles(active?.data?.role),
       };
     },
@@ -150,7 +151,7 @@ export function createAuthSession(client: WebAuthClient): SessionSource {
     organizations: async () => {
       const [list, current] = await Promise.all([client.organization.list(), client.getSession()]);
       return {
-        orgs: (list.data ?? []).map((o) => ({ id: o.id, name: o.name })),
+        orgs: (list.data ?? []).map((o) => ({ id: o.id, name: o.name, logo: o.logo })),
         activeId: current.data?.session.activeOrganizationId ?? null,
       };
     },

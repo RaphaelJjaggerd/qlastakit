@@ -5624,9 +5624,63 @@ Ref: supastarter (study): payments, storage, AI.
 - Done when: API tests reject a wrong type at signing, delete an oversize object after
   upload, and refuse a member signing or saving an org logo; runtime: both images upload
   and display.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-12-02: Built signed-URL uploads. Core `uploads/` (`StorageAdapter` port, schemas,
+    `signAvatar`/`saveAvatar`/`signOrgLogo`/`saveOrgLogo`): sign refuses a type outside PNG,
+    JPEG, WebP or a declared size over 2 MB; save reads the object, and a wrong-type or
+    oversize object is deleted and the saved URL cleared (`invalid_upload`); a good one saves
+    `<public url>?v=<timestamp>`. Fixed keys `avatars/<userId>` and `org-logos/<orgId>`. The
+    org logo is owner/admin only at both sign and save. API: `adapters/storage` (`fake` and
+    `s3` adapters, `STORAGE_ADAPTER`, the S3 env keys required only when `s3`, production
+    refuses `fake`), `features/uploads` (four POST routes), `pnpm storage:init` (bucket and
+    public-read policy). Compose gained RustFS (`rustfs/rustfs:1.0.7`). Web: one
+    `ImageUpload` control on the profile page (avatar) and the org general page (logo); the
+    session now carries `user.image` and the org list `logo`. Contract regenerated.
+    Tests: `uploads.api.test.ts` (10: no session, wrong type, oversize declared, own key,
+    oversize deleted and URL cleared, nothing uploaded, member refused at sign and at save,
+    admin allowed, oversize logo), `storage.test.ts` (6: signed URL has 60 s expiry and
+    content-type signed, env rules, production refusal), `image-upload.test.tsx` (4).
+    Red runs: with the delete line and the logo role check removed, 3 of the 10 API tests
+    failed (oversize avatar, member save, oversize logo), then the lines were restored; with
+    the browser type/size check removed, 2 of the 4 component tests failed, then restored.
+    The signed-content-type fix has no automated red run: a manual probe against the container
+    showed `X-Amz-SignedHeaders=host` and a `text/html` PUT returning 200, and after
+    `signableHeaders: content-type` the signed headers were `content-type;host` and the same
+    PUT returned 403. The `storage.test.ts` signed-headers assertion checks the fixed state.
+    Runtime (done criterion): with the RustFS container up and the bucket made, the
+    new `e2e/uploads.spec.mts` ran with `SMOKE_STORAGE=s3` (1 passed, not skipped): a new user
+    uploads an avatar on `/settings/profile` and a logo on `/settings/organization`; each shows
+    after a reload and its public URL returns 200 with `image/png`; no console errors. The
+    spec skips without `SMOKE_STORAGE=s3` (CI has no container), so `pnpm smoke` itself still
+    runs on the fake adapter. Container probe: presigned PUT, CORS preflight, head, public
+    read and delete all worked against RustFS.
+    Verify: `scripts/verify.sh` could not be started from this session (the command needed
+    approval and none could be given), so its steps were run one by one: `pnpm typecheck`,
+    `pnpm lint` (after `pnpm format`), the check scripts (i18n, env-example, tokens,
+    stale-refs, org-id, icons, web-deps), `pnpm test` and `pnpm contract`. The first full
+    `pnpm test` failed one existing email test (its production env needed
+    `STORAGE_ADAPTER=s3`; fixed), then the adapter tests were rerun and passed (23). The
+    full suite was not rerun after that one-line fix, and the contract-drift comparison that
+    verify.sh does (hash before and after) was not run; `pnpm contract` was run after the last
+    route change and `git status` shows the regenerated files uncommitted-until-this-commit.
+    Sources: the AWS SDK calls (`getSignedUrl` with `signableHeaders`, `HeadObject`,
+    `CreateBucket`, `PutBucketPolicy`) are from installed sources and the container probe, not
+    the docs pages. RustFS image, ports, CORS env and presigned-PUT support are from
+    docs.rustfs.com and the repo's compose and compatibility pages (read by a fetch agent;
+    the compose snippet was adapted and then run here).
+    Ref (study): the reference route's defects (any key, fixed `image/jpeg`, no size limit)
+    are all avoided: fixed own keys, signed content type, limits at sign and at save.
+    Decisions the PRD left open: container is RustFS (named volume, no permission helper
+    needed); CORS is the container's server-wide env list (dev 3000 and smoke 3100), not
+    per-bucket; bucket and public-read policy are made by `pnpm storage:init`, not by a
+    compose init container; local region is `us-east-1` (RustFS refuses `auto` as a location
+    constraint; R2 uses `auto`); upload size is checked at sign (declared) and at save
+    (actual); save of a missing object is `upload_missing`; the shared `ImageUpload` takes the
+    two API calls as props so the same control serves both screens.
+    Stubs: none. Wishes: a way to run `scripts/verify.sh` unattended from `/task`; the web
+    smoke could run against the container in CI if a service container were added.
 
 ## 3.2 Billing page
 - Non-blocking (owner, 2026-12-02): built and closed on the `fake` payments adapter; the

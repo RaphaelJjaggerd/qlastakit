@@ -15,4 +15,13 @@ export {
   PurchaseEvent,
   SubscriptionStatus,
 } from "./payments/schema";
+export type { StorageAdapter } from "./uploads/adapter";
+export {
+  IMAGE_TYPES,
+  MAX_IMAGE_BYTES,
+  SaveUploadResult,
+  SignUploadInput,
+  SignUploadResult,
+} from "./uploads/schema";
+export { saveAvatar, saveOrgLogo, signAvatar, signOrgLogo } from "./uploads/service";
 export { createCheckout, currentPlan, getBilling, recordPurchase } from "./payments/service";

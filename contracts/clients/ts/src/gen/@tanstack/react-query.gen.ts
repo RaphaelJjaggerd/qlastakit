@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createCheckout, createNote, getBilling, getHealth, listNotes, type Options } from '../sdk.gen';
-import type { CreateCheckoutData, CreateCheckoutResponse, CreateNoteData, CreateNoteResponse, GetBillingData, GetBillingResponse, GetHealthData, GetHealthResponse, ListNotesData, ListNotesResponse } from '../types.gen';
+import { createCheckout, createNote, getBilling, getHealth, listNotes, type Options, saveAvatarUpload, saveOrgLogoUpload, signAvatarUpload, signOrgLogoUpload } from '../sdk.gen';
+import type { CreateCheckoutData, CreateCheckoutResponse, CreateNoteData, CreateNoteResponse, GetBillingData, GetBillingResponse, GetHealthData, GetHealthResponse, ListNotesData, ListNotesResponse, SaveAvatarUploadData, SaveAvatarUploadResponse, SaveOrgLogoUploadData, SaveOrgLogoUploadResponse, SignAvatarUploadData, SignAvatarUploadResponse, SignOrgLogoUploadData, SignOrgLogoUploadResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -102,6 +102,62 @@ export const createCheckoutMutation = (options?: Partial<Options<CreateCheckoutD
     const mutationOptions: UseMutationOptions<CreateCheckoutResponse, DefaultError, Options<CreateCheckoutData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await createCheckout({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const signAvatarUploadMutation = (options?: Partial<Options<SignAvatarUploadData>>): UseMutationOptions<SignAvatarUploadResponse, DefaultError, Options<SignAvatarUploadData>> => {
+    const mutationOptions: UseMutationOptions<SignAvatarUploadResponse, DefaultError, Options<SignAvatarUploadData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await signAvatarUpload({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const saveAvatarUploadMutation = (options?: Partial<Options<SaveAvatarUploadData>>): UseMutationOptions<SaveAvatarUploadResponse, DefaultError, Options<SaveAvatarUploadData>> => {
+    const mutationOptions: UseMutationOptions<SaveAvatarUploadResponse, DefaultError, Options<SaveAvatarUploadData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await saveAvatarUpload({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const signOrgLogoUploadMutation = (options?: Partial<Options<SignOrgLogoUploadData>>): UseMutationOptions<SignOrgLogoUploadResponse, DefaultError, Options<SignOrgLogoUploadData>> => {
+    const mutationOptions: UseMutationOptions<SignOrgLogoUploadResponse, DefaultError, Options<SignOrgLogoUploadData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await signOrgLogoUpload({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const saveOrgLogoUploadMutation = (options?: Partial<Options<SaveOrgLogoUploadData>>): UseMutationOptions<SaveOrgLogoUploadResponse, DefaultError, Options<SaveOrgLogoUploadData>> => {
+    const mutationOptions: UseMutationOptions<SaveOrgLogoUploadResponse, DefaultError, Options<SaveOrgLogoUploadData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await saveOrgLogoUpload({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

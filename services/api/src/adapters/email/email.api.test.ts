@@ -181,6 +181,7 @@ describe("boot", () => {
   const prod = {
     ...process.env,
     NODE_ENV: "production",
+    STORAGE_ADAPTER: "s3",
     PAYMENTS_ADAPTER: "stripe",
     STRIPE_SECRET_KEY: "sk_test_x",
     STRIPE_PRICE_PRO_MONTHLY: "p1",

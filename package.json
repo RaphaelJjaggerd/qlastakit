@@ -7,6 +7,7 @@
     "typecheck": "turbo run typecheck && tsc -p e2e",
     "check": "pnpm typecheck && pnpm lint",
     "db:up": "docker compose -f infra/docker-compose.yml up -d",
+    "storage:init": "pnpm --filter @qlastakit/api storage:init",
     "db:down": "docker compose -f infra/docker-compose.yml down",
     "db:migrate": "pnpm --filter @qlastakit/db migrate",
     "lint": "oxlint --type-aware . && oxfmt --check .",

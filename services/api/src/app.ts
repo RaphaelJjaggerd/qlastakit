@@ -13,6 +13,7 @@ import helmet from "helmet";
 import { cleanupOpenApiDoc } from "nestjs-zod";
 import { pino } from "pino";
 import { pinoHttp } from "pino-http";
+import type { StorageAdapter } from "@qlastakit/core";
 import { AppModule } from "./app.module";
 import type { Auth } from "./auth/auth";
 import { AUTH } from "./auth/session.guard";
@@ -23,6 +24,8 @@ type Options = {
   env?: Env;
   // Where log lines go; tests pass their own to read them.
   logStream?: { write(line: string): void };
+  // Tests pass a storage adapter they can put objects into; otherwise env picks one.
+  storage?: StorageAdapter;
 };
 
 // Validates the env first (a bad env throws before anything boots), then builds the app.
@@ -35,10 +38,13 @@ export async function createApp(options: Options = {}): Promise<INestApplication
   // mounted before express.json() below, as the Express integration page says
   // (https://www.better-auth.com/docs/integrations/express, read 2026-11-24). That page has
   // no NestJS section; `bodyParser: false` is our own choice so Nest never consumes the body.
-  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env), {
-    bufferLogs: true,
-    bodyParser: false,
-  });
+  const app = await NestFactory.create<NestExpressApplication>(
+    AppModule.forRoot(env, options.storage),
+    {
+      bufferLogs: true,
+      bodyParser: false,
+    },
+  );
   app.useLogger(new PinoNestLogger(logger));
   app.setGlobalPrefix("api");
   app.use(helmet());

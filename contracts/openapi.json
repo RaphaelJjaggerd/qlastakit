@@ -128,6 +128,114 @@
           "billing"
         ]
       }
+    },
+    "/uploads/avatar/sign": {
+      "post": {
+        "operationId": "signAvatarUpload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUploadInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "A URL to PUT the avatar to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignUploadResult_Output"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/uploads/avatar/save": {
+      "post": {
+        "operationId": "saveAvatarUpload",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "The saved avatar URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveUploadResult_Output"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/uploads/org-logo/sign": {
+      "post": {
+        "operationId": "signOrgLogoUpload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUploadInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "A URL to PUT the logo to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignUploadResult_Output"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/uploads/org-logo/save": {
+      "post": {
+        "operationId": "saveOrgLogoUpload",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "The saved logo URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveUploadResult_Output"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "uploads"
+        ]
+      }
     }
   },
   "info": {
@@ -354,6 +462,51 @@
         ]
       },
       "CheckoutResult_Output": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "SignUploadInput": {
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "contentType",
+          "size"
+        ]
+      },
+      "SignUploadResult_Output": {
+        "type": "object",
+        "properties": {
+          "uploadUrl": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "uploadUrl",
+          "contentType"
+        ],
+        "additionalProperties": false
+      },
+      "SaveUploadResult_Output": {
         "type": "object",
         "properties": {
           "url": {

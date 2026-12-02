@@ -60,6 +60,16 @@ const schema = z.object({
   // The webhook signing secret (whsec_...); required when PAYMENTS_ADAPTER=stripe. Unset, the
   // webhook endpoint refuses every request.
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  // File storage (PRD 2.4): `fake` keeps objects in memory; `s3` talks to any S3 API (R2 in
+  // production, a local container in dev). The S3 keys are required only when STORAGE_ADAPTER=s3.
+  STORAGE_ADAPTER: z.enum(["fake", "s3"]).default("fake"),
+  S3_ENDPOINT: z.url().optional(),
+  S3_REGION: z.string().min(1).default("auto"),
+  S3_BUCKET: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  // Where browsers read public objects (the bucket's public origin), no trailing slash needed.
+  S3_PUBLIC_URL: z.url().optional(),
 });
 
 // Cross-field rules: a provider's keys only when it is selected, and no stand-in adapter
@@ -98,6 +108,29 @@ const checked = schema
             message: `required when PAYMENTS_ADAPTER=stripe`,
           });
       }
+    }
+    if (env.STORAGE_ADAPTER === "s3") {
+      for (const key of [
+        "S3_ENDPOINT",
+        "S3_BUCKET",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY",
+        "S3_PUBLIC_URL",
+      ] as const) {
+        if (!env[key])
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: `required when STORAGE_ADAPTER=s3`,
+          });
+      }
+    }
+    if (env.NODE_ENV === "production" && env.STORAGE_ADAPTER === "fake") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["STORAGE_ADAPTER"],
+        message: "must not be fake when NODE_ENV=production (uploads would be lost)",
+      });
     }
     if (env.NODE_ENV === "production" && env.PAYMENTS_ADAPTER === "fake") {
       ctx.addIssue({

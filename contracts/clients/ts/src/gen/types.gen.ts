@@ -57,6 +57,20 @@ export type CheckoutResultOutput = {
     url: string;
 };
 
+export type SignUploadInput = {
+    contentType: string;
+    size: number;
+};
+
+export type SignUploadResultOutput = {
+    uploadUrl: string;
+    contentType: string;
+};
+
+export type SaveUploadResultOutput = {
+    url: string;
+};
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -136,3 +150,67 @@ export type CreateCheckoutResponses = {
 };
 
 export type CreateCheckoutResponse = CreateCheckoutResponses[keyof CreateCheckoutResponses];
+
+export type SignAvatarUploadData = {
+    body: SignUploadInput;
+    path?: never;
+    query?: never;
+    url: '/uploads/avatar/sign';
+};
+
+export type SignAvatarUploadResponses = {
+    /**
+     * A URL to PUT the avatar to
+     */
+    201: SignUploadResultOutput;
+};
+
+export type SignAvatarUploadResponse = SignAvatarUploadResponses[keyof SignAvatarUploadResponses];
+
+export type SaveAvatarUploadData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/uploads/avatar/save';
+};
+
+export type SaveAvatarUploadResponses = {
+    /**
+     * The saved avatar URL
+     */
+    201: SaveUploadResultOutput;
+};
+
+export type SaveAvatarUploadResponse = SaveAvatarUploadResponses[keyof SaveAvatarUploadResponses];
+
+export type SignOrgLogoUploadData = {
+    body: SignUploadInput;
+    path?: never;
+    query?: never;
+    url: '/uploads/org-logo/sign';
+};
+
+export type SignOrgLogoUploadResponses = {
+    /**
+     * A URL to PUT the logo to
+     */
+    201: SignUploadResultOutput;
+};
+
+export type SignOrgLogoUploadResponse = SignOrgLogoUploadResponses[keyof SignOrgLogoUploadResponses];
+
+export type SaveOrgLogoUploadData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/uploads/org-logo/save';
+};
+
+export type SaveOrgLogoUploadResponses = {
+    /**
+     * The saved logo URL
+     */
+    201: SaveUploadResultOutput;
+};
+
+export type SaveOrgLogoUploadResponse = SaveOrgLogoUploadResponses[keyof SaveOrgLogoUploadResponses];

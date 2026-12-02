@@ -35,6 +35,9 @@ export default defineConfig({
         DATABASE_URL: testUrl,
         BETTER_AUTH_URL: `http://localhost:${WEB_PORT}`,
         EMAIL_CONSOLE_DIR: process.env.EMAIL_CONSOLE_DIR!,
+        // Card 3.4: SMOKE_STORAGE=s3 runs the upload spec against the local container
+        // (`pnpm db:up`, `pnpm storage:init`); otherwise the fake adapter and the spec skips.
+        ...(process.env.SMOKE_STORAGE === "s3" ? { STORAGE_ADAPTER: "s3" } : {}),
       },
       reuseExistingServer: false,
       timeout: 60_000,
