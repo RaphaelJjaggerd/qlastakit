@@ -5802,8 +5802,8 @@ Ref: supastarter (study): payments, storage, AI.
 - Sign-off (owner, after close): a test-card checkout, the one-time purchase, the
   interval switch and cancel update the page (hosted Stripe pages, with the Stripe CLI
   forwarding).
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-12-01: blocked, waiting for: human precondition (Stripe test-mode keys and
     prices in the local env, Stripe CLI installed for webhook forwarding, test-mode
@@ -5826,6 +5826,61 @@ Ref: supastarter (study): payments, storage, AI.
     the org is Pro; the portal button shows when any subscription row exists. Stubs: none.
     Not run: the page in a browser and anything against real Stripe; both are the owner's
     sign-off. Wishes: none. Ref: none.
+  - Review: returned 2026-12-02. `scripts/verify.sh` passes (typecheck, lint, every check,
+    tests, contract up to date). The card's done criterion has no runtime run. The browser and
+    real-Stripe runs are the owner's sign-off. The checker's own red runs (one probe,
+    reverted, tree clean): in core `createPortal` it dropped `BILLING_ROLES` and the
+    `not_found` throw; in the adapters it made the fake `createPortal` return the checkout URL
+    (`?fake_checkout=pro_monthly`) and the Stripe `return_url` `/billing`. `vitest run` on the
+    billing feature and the payments adapter then failed 3 of 30: "refuses a member with
+    forbidden", "answers not_found before any checkout created a customer" and "opens the
+    portal for the customer with its own return url". "gives an owner and an admin a portal
+    url" stayed green.
+    Spec: the done criterion is met. `GET /billing`, checkout (3.1a) and `POST /billing/portal`
+    have API tests for owner, admin and member, plus no customer and no session. The page
+    reads plans from `GET /billing` through the generated client (PRD §2.4 Plans). It shows
+    one row per purchase, sends the browser to the portal for switch and cancel, and sits
+    behind `protect(..., ["owner", "admin"])` (§2.3). No vendor type outside the adapter.
+    No locked decision is worked around. The move of the redirect URLs to
+    `/settings/billing` is logged, and the sweep found no live `/billing?` URL left (only
+    older log lines).
+    - [minor] `billing-page.tsx:30-36`: any checkout or portal error replaces the whole page
+      with `billing.error`, with no way back except a reload. `already_subscribed` (409, e.g.
+      a second tab) gets the same generic text. Keep the page and show the error inline, or
+      map the code.
+    Standards:
+    - [must] `services/api/src/features/billing/billing.api.test.ts:148-157` ("gives an owner
+      and an admin a portal url"): every fake-adapter URL contains `/settings/billing`, so
+      `toContain("/settings/billing")` passes for a checkout URL as well. The probe above made
+      the fake portal return the checkout URL and the test stayed green. Nothing proves that
+      core's `createPortal` reaches `adapter.createPortal`, so the test does not reach "a portal
+      url" through the path its name claims (STANDARDS: path its name claims). The log also
+      names no red run for any of the four new API tests or the Stripe adapter test (STANDARDS:
+      shown red). Assert the fake portal URL (`fake_portal`), show it red against the probe
+      above, and name the red runs in the log. This recurs: an assertion that cannot go red
+      for the claim in the test name (3.1a's `evil.test`), and a red-run line missing at close
+      (2.7, 2.8b, 2.10, 2.11, 3.1a, 3.1b, 3.3 and now 3.2). 3.G should turn the red-run line
+      into a check.
+    - [minor] `services/api/src/adapters/payments/adapter.ts:59-65`: the log and code cite no
+      source for `billingPortal.sessions.create({ customer, return_url })`. Cite the fetched
+      Stripe page, or say "installed sources, not the docs" (STANDARDS: library call; 3.3 got
+      the same note).
+    - [minor] `packages/ts/core/src/payments/service.ts:132-136`: the stripe-customer lookup
+      is now written three times (`:77-81`, `:96-100` and here). Possible duplicated code:
+      extract one `customerIdOf(db, orgId)`.
+    - [minor] `service.ts:130`, `billing.providers.ts:20` and `billing.controller.ts:40`:
+      the portal returns `CheckoutResult` / `CheckoutResultDto`. Possible mysterious name:
+      a `RedirectResult` (or a portal alias) would say what the type holds.
+    - [minor] `apps/web/src/features/billing/billing-page.tsx:28`: the `checkout` result
+      comes from `window.location.search`, not the route's `validateSearch`, so the success
+      banner stays after a reload and the param is untyped. `:13` and `:97` hard-code the
+      `"en"` locale, and `:96` shows the raw Stripe status (`Status: past_due`) as UI text.
+      Use the i18n language, and give each status a message key.
+    Reference (supastarter, study, from the phase line; the log says "Ref: none"): nothing is
+    copied. The listed portal defect (`routes/payments/router.ts:182-204`, ownership skipped)
+    is avoided: core takes the org from the session and needs the owner or admin role.
+    - [minor] The log should say "Ref: supastarter (study)" and name the defect it avoided.
+      The 3.2 seat-sync idea is out of scope: the PRD has no per-seat plans.
 
 ## 3.5 AI chat demo
 - Non-blocking (owner, 2026-12-02): built and closed on the `fake` AI adapter (the runtime
