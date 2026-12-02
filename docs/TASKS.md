@@ -5624,8 +5624,8 @@ Ref: supastarter (study): payments, storage, AI.
 - Done when: API tests reject a wrong type at signing, delete an oversize object after
   upload, and refuse a member signing or saving an org logo; runtime: both images upload
   and display.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-12-02: Built signed-URL uploads. Core `uploads/` (`StorageAdapter` port, schemas,
     `signAvatar`/`saveAvatar`/`signOrgLogo`/`saveOrgLogo`): sign refuses a type outside PNG,
@@ -5681,6 +5681,56 @@ Ref: supastarter (study): payments, storage, AI.
     two API calls as props so the same control serves both screens.
     Stubs: none. Wishes: a way to run `scripts/verify.sh` unattended from `/task`; the web
     smoke could run against the container in CI if a service container were added.
+  - Review: returned 2026-12-02. The checker ran `scripts/verify.sh`: all passed (typecheck,
+    lint, checks, tests, contract up to date). That settles the steps the log could not run.
+    Runtime: the checker ran `e2e/uploads.spec.mts` with `SMOKE_STORAGE=s3` against the
+    running `rustfs/rustfs:1.0.7` container. Result: 1 passed, not skipped. Avatar and logo
+    upload, show after a reload, and their public URLs return 200. The checker's red runs
+    (probe reverted, tree clean): with the type check removed from `parseSign` and
+    `requireOrgRole` removed from `signOrgLogo`, "refuses to sign a wrong type", "refuses a
+    member signing a logo" and the admin test's bad-type step all fail.
+    Spec:
+    - [must] The upload control fails on the default adapter, and the log says "Stubs: none".
+      PRD 2.4 makes `fake` the default in local dev. The fake signs
+      `${BETTER_AUTH_URL}/fake-storage/<key>?fake_upload=1`
+      (`services/api/src/adapters/storage/adapter.ts:30`, `:112`), but nothing serves that
+      path: no API route, no Vite proxy entry. The checker's probe on the smoke stack (fake
+      adapter) uploaded a PNG on `/settings/profile`. The PUT returned
+      `404 http://localhost:3100/fake-storage/avatars/<id>?...` and the page showed "The image
+      could not be uploaded". `mise run dev` uses the same URL shape on :3000, so both
+      controls this card ships fail out of the box. Fix it one of two ways. Option 1: make the
+      fake work in the browser, for example a non-production API route under `/api` that
+      takes the PUT into the fake store and serves the read. Add a test that PUTs and saves.
+      Option 2: log it as a stub with the reason, and make the dev path to working uploads
+      explicit (`.env` set to `s3`, the container, `storage:init`).
+    - [minor] `services/api/src/features/uploads/uploads.api.test.ts:124`:
+      `expect(orgId).toBeTruthy()` only stops an unused variable warning. Drop `orgId` from
+      the destructure instead. `:155` builds a member that the oversize-logo test never uses.
+    Standards:
+    - [must] `services/api/src/storage-init.ts:4` imports `CreateBucketCommand` and
+      `PutBucketPolicyCommand` from `@aws-sdk/client-s3`. STANDARDS: "A vendor type outside
+      its adapter is a review [must]." Move the bucket setup into `adapters/storage/`, for
+      example an exported `initBucket(client, bucket)` that the script calls, so only the
+      adapter folder knows the SDK.
+    - [minor] `storage-init.ts:2` says "`pnpm storage:init` after `pnpm storage:up`", but no
+      `storage:up` script exists. `pnpm db:up` starts the container (as `.env.example`
+      says). Sweep for the name.
+    - [minor] The setup instructions (`e2e/uploads.spec.mts:5-7`,
+      `playwright.config.mts:38-39`, `.env.example`) say `pnpm db:up` then
+      `pnpm storage:init`. But `storage:init` loads `../../.env`, and with the
+      `.env.example` default (`fake`) it throws "Set STORAGE_ADAPTER=s3 first". Say that it
+      needs `STORAGE_ADAPTER=s3` in `.env` or in the shell.
+    - [minor] Red runs: the log shows the oversize and member-save tests red. It does not
+      show red runs for two done-criterion tests, wrong type at signing and member signing.
+      The checker's probe above shows both go red. This line has now been incomplete on
+      2.7, 2.8b, 2.10, 2.11, 3.1a, 3.1b, 3.3 and 3.4, so 3.G should turn it into a check.
+    - [minor] Possible, for the owner: the signed PUT can be replayed for 60 s with a body of
+      any size, and no one calls save. The oversize object then stays public at the fixed
+      key until the next save. PRD 2.4 accepts the read-after-upload design. Signing
+      `content-length` as the exact declared size would close the gap, if the owner wants it.
+    Reference (study mode, nothing copied): the reuse and port checks do not apply. All three
+    reference defects in `docs/references/supastarter.md:87-90` are avoided: keys are scoped
+    to the user or org, the content type is signed, and size limits apply at sign and at save.
 
 ## 3.2 Billing page
 - Non-blocking (owner, 2026-12-02): built and closed on the `fake` payments adapter; the
