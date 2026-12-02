@@ -5753,6 +5753,41 @@ Ref: supastarter (study): payments, storage, AI.
     Verify: `scripts/verify.sh` ran in full and passed (typecheck, lint, checks, tests, contract
     up to date). `pnpm smoke`: 3 passed.
     Stubs: none. Wishes: none.
+  - Review: approved 2026-12-02 (retry 1). `scripts/verify.sh` passes (typecheck, lint, every
+    check, tests, contract up to date). Runtime: the checker ran `pnpm smoke` on the default
+    fake adapter: 3 passed, `e2e/uploads.spec.mts` among them, not skipped. Avatar and logo
+    upload and display through `/api/fake-storage`. The checker could not re-run the
+    `SMOKE_STORAGE=s3` spec or `storage:init` (the env-prefixed commands needed approval this
+    session could not give). The s3 path changed only by moving the bucket setup into
+    `initBucket`, and the checker compared it line by line with the removed `storage-init.ts`
+    body: same logic. The previous checker's s3 run (1 passed) stands for the rest of the s3
+    path. Checker's red runs (probes reverted, tree clean): with `storage.receive(...)` removed
+    from the PUT handler in `app.ts`, the new test "takes the browser's PUT on the fake route..."
+    fails (1 of 11). With the fake's `publicBase` set back to the returned
+    `${BETTER_AUTH_URL}/fake-storage`, all 139 API tests still pass (see the first minor).
+    Spec: both returned `[must]`s are fixed. Option 1 was taken: the fake takes the PUT and
+    serves the read, with a test that PUTs, saves and reads back. `storage-init.ts` no longer
+    imports the SDK. Every done criterion is met. The stubs line is now true.
+    - [minor] `uploads.api.test.ts:116-131` PUTs to a path written into the test, not to the URL
+      the sign route returns. The test fixture's fake uses `publicBase: "http://files.test"`, so
+      no API test checks that `createStorageAdapter`'s fake signs a URL the API serves. That
+      mismatch was the returned bug, and today only `pnpm smoke` catches it. `pnpm smoke` is
+      not in `verify.sh`. A cheap guard: a `storage.test.ts` case that the default fake's signed
+      URL path starts with `/api/fake-storage/`.
+    - [minor] Possible: the fake route at `app.ts:79-99` serves any key with the content type
+      the PUT declared, and the PUT needs no session. In local dev, anyone who can reach the API
+      can store `text/html` and have it served from the app's origin through the proxy. This is
+      dev only (production refuses the fake at boot). Sending `X-Content-Type-Options: nosniff`
+      and only serving the three image types would close it.
+    Standards:
+    - [minor] Repeat: the log says the new PUT/read test was never run red. The checker's
+      probe above shows it does go red. This is the same red-run gap noted on 2.7, 2.8b, 2.10,
+      2.11, 3.1a, 3.1b, 3.3 and the first 3.4 return; 3.G should turn it into a check.
+    - The SDK is now imported only in `adapters/storage/adapter.ts`. `app.ts` imports only
+      `isFakeStorage` and the DI token. The `storage:up` sweep is clean, and the setup comments
+      now say `STORAGE_ADAPTER=s3`.
+    Reference (study mode, nothing copied): no new reference code; the reuse and port checks
+    do not apply.
 
 ## 3.2 Billing page
 - Non-blocking (owner, 2026-12-02): built and closed on the `fake` payments adapter; the
