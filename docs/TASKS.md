@@ -5544,26 +5544,6 @@ Ref: supastarter (study): payments, storage, AI.
     Reference (study mode, nothing copied): nothing in the retry departs from the reference
     notes in the first review.
 
-## 3.2 Billing page
-- Precondition (human): Stripe test-mode keys and prices exist and their IDs are in the
-  local env; the Stripe CLI is installed to forward webhooks locally; the test-mode
-  customer portal allows switching between the two Pro prices and cancelling.
-- Read: PRD §2.4
-- Build: plans from a billing endpoint (the plan config lives in core), the current
-  plan, the customer portal (switch interval, cancel), one-time purchases shown one row
-  each; limited by role (§2.3).
-- Done when: API tests for the billing endpoints and the role limits pass.
-- Sign-off (owner, after close): a test-card checkout, the one-time purchase, the
-  interval switch and cancel update the page (hosted Stripe pages, with the Stripe CLI
-  forwarding).
-- Status: blocked
-- Retries: 0
-- Log:
-  - 2026-12-01: blocked, waiting for: human precondition (Stripe test-mode keys and
-    prices in the local env, Stripe CLI installed for webhook forwarding, test-mode
-    customer portal allowing the two Pro prices to switch and cancel). No dated
-    sign-off line in this Log.
-
 ## 3.3 Settings
 - Read: PRD §2.3, §3.4
 - Ref: supastarter
@@ -5591,8 +5571,35 @@ Ref: supastarter (study): payments, storage, AI.
 - Retries: 0
 - Log:
 
+## 3.2 Billing page
+- Non-blocking (owner, 2026-12-02): built and closed on the `fake` payments adapter; the
+  Stripe setup below moves to the owner's sign-off after close. Stripe test-mode keys and
+  prices with their IDs in the local env, the Stripe CLI forwarding webhooks, and the
+  test-mode customer portal allowing the two Pro prices to switch and cancel.
+- Read: PRD §2.4
+- Build: plans from a billing endpoint (the plan config lives in core), the current
+  plan, the customer portal (switch interval, cancel), one-time purchases shown one row
+  each; limited by role (§2.3).
+- Done when: API tests for the billing endpoints and the role limits pass.
+- Sign-off (owner, after close): a test-card checkout, the one-time purchase, the
+  interval switch and cancel update the page (hosted Stripe pages, with the Stripe CLI
+  forwarding).
+- Status: todo
+- Retries: 0
+- Log:
+  - 2026-12-01: blocked, waiting for: human precondition (Stripe test-mode keys and
+    prices in the local env, Stripe CLI installed for webhook forwarding, test-mode
+    customer portal allowing the two Pro prices to switch and cancel). No dated
+    sign-off line in this Log.
+  - 2026-12-02 Raphael: unblocked in non-blocking mode. The precondition is now part of the
+    owner's sign-off after close; build on the `fake` adapter. Moved after 3.4 so the cards
+    that need nothing from the owner run first.
+
 ## 3.5 AI chat demo
-- Precondition (human): an OpenRouter key is in the local env.
+- Non-blocking (owner, 2026-12-02): built and closed on the `fake` AI adapter (the runtime
+  reply streams from the fake in dev); no OpenRouter key needed to close.
+- Sign-off (owner, after close): with an OpenRouter key in the local env, a real reply
+  streams into the page.
 - Read: PRD §2.4, §3.3
 - Ref: supastarter
 - Build: the AI SDK, provider by env (an adapter function returning a language model;
@@ -5617,8 +5624,10 @@ Ref: supastarter (study): payments, storage, AI.
 - Log:
 
 ## 3.7 Google sign-in
-- Precondition (human): a Google OAuth client exists and its credentials are in the
-  local env.
+- Non-blocking (owner, 2026-12-02): built and closed without real Google credentials.
+  Google sign-in is on only when both Google env vars are set; tests use dummy values. The
+  owner creates the OAuth client and puts its credentials in the local env before the
+  sign-off below.
 - Read: PRD §2.3
 - Build: Google sign-in. Linking applies to a verified password account only; never set
   `requireLocalEmailVerified: false`; the sign-in screen shows a message for
