@@ -1,4 +1,11 @@
-import { IconBuilding, IconLayoutDashboard, IconUsers, type Icon } from "@tabler/icons-react";
+import {
+  IconBuilding,
+  IconLayoutDashboard,
+  IconLock,
+  IconUser,
+  IconUsers,
+  type Icon,
+} from "@tabler/icons-react";
 
 // Map of icon keys to Tabler icons. Add a key here, then use it in navigation.config.
 export const navIconConfig = { size: 20, strokeWidth: 1.5 } as const;
@@ -7,6 +14,8 @@ export const navigationIconMap = {
   overview: IconLayoutDashboard,
   organization: IconBuilding,
   members: IconUsers,
+  profile: IconUser,
+  security: IconLock,
 } satisfies Record<string, Icon>;
 
 export type IconKey = keyof typeof navigationIconMap;

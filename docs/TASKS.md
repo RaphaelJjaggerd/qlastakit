@@ -5551,9 +5551,32 @@ Ref: supastarter (study): payments, storage, AI.
   Better Auth. Also (2.G, from 2.1): re-check the settings inventory against the reference's
   `modules/saas/settings/components/` before building, and log what was left out and why.
 - Done when: runtime: each setting saves and survives a reload.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-12-02: Built `/settings/profile` (name editable, email read-only and disabled) and
+    `/settings/security` (change password, `revokeOtherSessions: true`), both for any
+    signed-in user, in the nav tree with new `profile` and `security` icons. `SessionSource`
+    gained `updateName` (`client.updateUser({ name })`) and `changePassword`; errors map by
+    code (`INVALID_PASSWORD`, `PASSWORD_TOO_SHORT`; both confirmed present in the installed
+    better-auth 1.7.28 `codes.mjs`, the docs pages were not fetched). The session is
+    reloaded with `router.invalidate()` after a name save so the shell shows it. Tests:
+    two component tests (`settings-forms.test.tsx`) on the form-to-session-source seam;
+    the smoke gained a step: rename, reload shows the new name, change password, sign out
+    and sign in with the new one. `scripts/verify.sh` passes; `pnpm smoke` passes (2 of 2).
+    The runtime criterion is met by that smoke run.
+    Ref (study): the inventory in `references/supastarter/.../settings/components/` was
+    re-checked. Taken: name form, change password. Left out and why: avatar
+    (`UserAvatarForm`, `CropImageDialog`) is card 3.4; language form (no locale setting in
+    v1, PRD 2.5); active sessions, connected accounts, passkeys, set password (not in the
+    PRD 2.3 v1 list); delete account and change email (PRD 2.3 "Not in v1"); customer
+    portal button and subscription badge (card 3.2).
+    Decisions the PRD left open: no separate danger zone or settings menu; the settings
+    entries sit in the one nav tree beside the org ones. Password change signs out other
+    sessions (reference does the same).
+    Wrong-password smoke path left to the unit test: the browser logs the 400 as a console
+    error and trips the smoke's console guard.
+    Stubs: none. Wishes: none.
 
 ## 3.4 Uploads
 - Read: PRD §2.4

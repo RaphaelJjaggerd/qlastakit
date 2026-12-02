@@ -46,6 +46,13 @@ export interface SessionSource {
   /** Resolves to the error code, null on success. */
   updateMemberRole(memberId: string, role: "admin" | "member"): Promise<string | null>;
   removeMember(memberId: string): Promise<string | null>;
+  /** Changes the signed-in user's display name. Resolves to the error code, null on success. */
+  updateName(name: string): Promise<string | null>;
+  /**
+   * Changes the password and signs out every other session. Resolves to the error code, null
+   * on success.
+   */
+  changePassword(currentPassword: string, newPassword: string): Promise<string | null>;
 }
 
 export interface MemberSummary {
@@ -186,6 +193,18 @@ export function createAuthSession(client: WebAuthClient): SessionSource {
     },
     removeMember: async (memberId) => {
       const { error } = await client.organization.removeMember({ memberIdOrEmail: memberId });
+      return error ? (error.code ?? "") : null;
+    },
+    updateName: async (name) => {
+      const { error } = await client.updateUser({ name });
+      return error ? (error.code ?? "") : null;
+    },
+    changePassword: async (currentPassword, newPassword) => {
+      const { error } = await client.changePassword({
+        currentPassword,
+        newPassword,
+        revokeOtherSessions: true,
+      });
       return error ? (error.code ?? "") : null;
     },
   };

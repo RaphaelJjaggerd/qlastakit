@@ -204,6 +204,38 @@ test("signs up, signs in and creates a note", async ({ page, browser, baseURL })
   await guestPage.getByRole("button", { name: "Make Second Tester an admin" }).click();
   await expect(guestPage.getByTestId(`role-${second}`)).toHaveText("Admin");
 
+  // Settings (card 3.3): the name and the password change survive a reload and a new sign-in.
+  await page.getByRole("link", { name: "Profile", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/profile$/);
+  await page.waitForLoadState("networkidle");
+  // Exact: the org switcher's label also contains "Name" ("Renamed ...").
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue(email);
+  await expect(page.getByLabel("Email", { exact: true })).toBeDisabled();
+  await page.getByLabel("Name", { exact: true }).fill("Smoke Renamed");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Smoke Renamed");
+
+  const newPassword = "another correct horse staple";
+  await page.getByRole("link", { name: "Security", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/security$/);
+  await page.waitForLoadState("networkidle");
+  // The wrong-password path is a unit test: a 400 here would trip the console guard.
+  await page.getByLabel("Current password").fill(password);
+  await page.getByLabel("New password").fill(newPassword);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("Your password is changed.")).toBeVisible();
+  await page.getByRole("button", { name: "Smoke Renamed", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(newPassword);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/$/);
+
   const errors = [...consoleErrors, ...(await stored(page)), ...(await stored(guestPage))];
   await guestContext.close();
   expect(errors).toEqual([]);
