@@ -5577,6 +5577,40 @@ Ref: supastarter (study): payments, storage, AI.
     Wrong-password smoke path left to the unit test: the browser logs the 400 as a console
     error and trips the smoke's console guard.
     Stubs: none. Wishes: none.
+  - Review: approved 2026-12-02. `scripts/verify.sh` passes on the second run. The first run
+    failed `apps/web/src/shell/nav-panel.i18n.test.tsx` (one 5000 ms timeout, then a
+    leftover-DOM "multiple elements" error). Alone that file passes 2 of 2. It mocks
+    `navigationConfig`, so this diff cannot reach it. The same load timeouts are logged at
+    TASKS.md:4408 and :4459. Runtime: the checker ran `pnpm smoke`, 2 of 2 pass. The new step
+    renames, reloads and sees the name, then changes the password, signs out and signs in
+    with the new one. The checker's own red runs (one probe, reverted, tree clean): with
+    `.trim()` removed in `profile-form.tsx:19`, the profile test fails on the
+    `updateName("Ada L")` call. With `INVALID_PASSWORD` removed from `ERROR_KEYS`, the
+    security test fails with the generic message instead of "not right".
+    Spec: the done criterion is met in code and in the smoke run: the name survives a reload
+    and the password survives a new sign-in. The email is shown read-only and disabled. The
+    settings inventory re-check is logged with a reason for every item left out. The PRD-open
+    choices (nav placement, signing out other sessions) are logged. No locked decision is
+    touched; no vendor type outside `session.ts`.
+    Standards:
+    - [minor] Red runs: the log names no red run for the two component tests or the smoke
+      step. The checker's probes above show both tests go red. The red-run line has now been
+      incomplete at close on 2.7, 2.8b, 2.10, 2.11, 3.1a, 3.1b and 3.3. 3.G should make it a
+      check, not another standards line.
+    - [minor] `apps/web/src/features/settings/profile-form.tsx:2` says "Errors are shown by
+      Better Auth's code", but `:27` maps every failure to `settings.error.generic`. Either
+      say "any error shows the generic message" or map the codes.
+    - [minor] `profile-form.tsx:20`: a name of only spaces passes `required`, then
+      `if (!name) return;` does nothing and shows nothing. Show an error or the generic message.
+    - [minor] The log says the docs were not fetched only for the error codes. It does not
+      say where the `updateUser` and `changePassword({ revokeOtherSessions })` shapes came
+      from. Per STANDARDS, add "installed sources, not the docs" for those calls too.
+    - [minor] Pre-existing, not this card: the suite still times out under load (nav-panel
+      this time). This is the third card to rerun verify for it (4408, 4459, here). 3.G
+      should raise the web test timeout or find the slowdown.
+    Reference (study mode, nothing copied): the reuse/port axis does not apply. The settings
+    shape matches the inventory in `docs/references/supastarter.md:30-32` (name, password;
+    sessions, accounts and danger zone left out with reasons).
 
 ## 3.4 Uploads
 - Read: PRD §2.4
