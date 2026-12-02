@@ -17,6 +17,7 @@ import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as AcceptInvitationIdRouteImport } from './routes/accept-invitation.$id'
 import { Route as DevComponentsRouteImport } from './routes/dev.components'
 import { Route as OrganizationsNewRouteImport } from './routes/organizations.new'
+import { Route as SettingsBillingRouteImport } from './routes/settings.billing'
 import { Route as SettingsMembersRouteImport } from './routes/settings.members'
 import { Route as SettingsOrganizationRouteImport } from './routes/settings.organization'
 import { Route as SettingsProfileRouteImport } from './routes/settings.profile'
@@ -62,6 +63,11 @@ const OrganizationsNewRoute = OrganizationsNewRouteImport.update({
   path: '/organizations/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsBillingRoute = SettingsBillingRouteImport.update({
+  id: '/settings/billing',
+  path: '/settings/billing',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsMembersRoute = SettingsMembersRouteImport.update({
   id: '/settings/members',
   path: '/settings/members',
@@ -92,6 +98,7 @@ export interface FileRoutesByFullPath {
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
   '/dev/components': typeof DevComponentsRoute
   '/organizations/new': typeof OrganizationsNewRoute
+  '/settings/billing': typeof SettingsBillingRoute
   '/settings/members': typeof SettingsMembersRoute
   '/settings/organization': typeof SettingsOrganizationRoute
   '/settings/profile': typeof SettingsProfileRoute
@@ -106,6 +113,7 @@ export interface FileRoutesByTo {
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
   '/dev/components': typeof DevComponentsRoute
   '/organizations/new': typeof OrganizationsNewRoute
+  '/settings/billing': typeof SettingsBillingRoute
   '/settings/members': typeof SettingsMembersRoute
   '/settings/organization': typeof SettingsOrganizationRoute
   '/settings/profile': typeof SettingsProfileRoute
@@ -121,6 +129,7 @@ export interface FileRoutesById {
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
   '/dev/components': typeof DevComponentsRoute
   '/organizations/new': typeof OrganizationsNewRoute
+  '/settings/billing': typeof SettingsBillingRoute
   '/settings/members': typeof SettingsMembersRoute
   '/settings/organization': typeof SettingsOrganizationRoute
   '/settings/profile': typeof SettingsProfileRoute
@@ -137,6 +146,7 @@ export interface FileRouteTypes {
     | '/accept-invitation/$id'
     | '/dev/components'
     | '/organizations/new'
+    | '/settings/billing'
     | '/settings/members'
     | '/settings/organization'
     | '/settings/profile'
@@ -151,6 +161,7 @@ export interface FileRouteTypes {
     | '/accept-invitation/$id'
     | '/dev/components'
     | '/organizations/new'
+    | '/settings/billing'
     | '/settings/members'
     | '/settings/organization'
     | '/settings/profile'
@@ -165,6 +176,7 @@ export interface FileRouteTypes {
     | '/accept-invitation/$id'
     | '/dev/components'
     | '/organizations/new'
+    | '/settings/billing'
     | '/settings/members'
     | '/settings/organization'
     | '/settings/profile'
@@ -180,6 +192,7 @@ export interface RootRouteChildren {
   AcceptInvitationIdRoute: typeof AcceptInvitationIdRoute
   DevComponentsRoute: typeof DevComponentsRoute
   OrganizationsNewRoute: typeof OrganizationsNewRoute
+  SettingsBillingRoute: typeof SettingsBillingRoute
   SettingsMembersRoute: typeof SettingsMembersRoute
   SettingsOrganizationRoute: typeof SettingsOrganizationRoute
   SettingsProfileRoute: typeof SettingsProfileRoute
@@ -244,6 +257,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/billing': {
+      id: '/settings/billing'
+      path: '/settings/billing'
+      fullPath: '/settings/billing'
+      preLoaderRoute: typeof SettingsBillingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/members': {
       id: '/settings/members'
       path: '/settings/members'
@@ -284,6 +304,7 @@ const rootRouteChildren: RootRouteChildren = {
   AcceptInvitationIdRoute: AcceptInvitationIdRoute,
   DevComponentsRoute: DevComponentsRoute,
   OrganizationsNewRoute: OrganizationsNewRoute,
+  SettingsBillingRoute: SettingsBillingRoute,
   SettingsMembersRoute: SettingsMembersRoute,
   SettingsOrganizationRoute: SettingsOrganizationRoute,
   SettingsProfileRoute: SettingsProfileRoute,

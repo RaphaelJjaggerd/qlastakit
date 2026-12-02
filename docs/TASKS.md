@@ -5802,7 +5802,7 @@ Ref: supastarter (study): payments, storage, AI.
 - Sign-off (owner, after close): a test-card checkout, the one-time purchase, the
   interval switch and cancel update the page (hosted Stripe pages, with the Stripe CLI
   forwarding).
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
   - 2026-12-01: blocked, waiting for: human precondition (Stripe test-mode keys and
@@ -5812,6 +5812,20 @@ Ref: supastarter (study): payments, storage, AI.
   - 2026-12-02 Raphael: unblocked in non-blocking mode. The precondition is now part of the
     owner's sign-off after close; build on the `fake` adapter. Moved after 3.4 so the cards
     that need nothing from the owner run first.
+  - 2026-12-02: done, on the `fake` adapter. Built: `PaymentsAdapter.createPortal` (fake and
+    Stripe billing portal, return URL built in the adapter); core `createPortal` (owner/admin
+    only, `not_found` when the org has no customer yet); `POST /billing/portal`
+    (`createPortal`); contract regenerated; web `/settings/billing` page (current plan, plans
+    from `GET /billing` with subscribe/buy buttons, manage-subscription button, one row per
+    purchase), nav entry and messages. `GET /billing` and checkout already existed from 3.1a.
+    Tests: portal API tests (owner and admin get a URL, member forbidden, no customer is
+    `not_found`, no session 401) and a Stripe adapter portal test. `scripts/verify.sh` passes.
+    Open decisions taken: the page lives at `/settings/billing` (next to the other org admin
+    routes), so the fake and Stripe redirect URLs moved from `/billing` to `/settings/billing`
+    (the old path had no route); no customer yet is `not_found` (404). Pro buttons hide while
+    the org is Pro; the portal button shows when any subscription row exists. Stubs: none.
+    Not run: the page in a browser and anything against real Stripe; both are the owner's
+    sign-off. Wishes: none. Ref: none.
 
 ## 3.5 AI chat demo
 - Non-blocking (owner, 2026-12-02): built and closed on the `fake` AI adapter (the runtime

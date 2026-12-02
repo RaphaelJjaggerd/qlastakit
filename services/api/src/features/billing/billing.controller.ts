@@ -31,4 +31,15 @@ export class BillingController {
     // Core validates the input and checks the role; it throws the coded errors itself.
     return this.billing.checkout(ctx, body);
   }
+
+  @Post("portal")
+  @ApiOperation({ operationId: "createPortal" })
+  @ZodResponse({
+    status: 201,
+    description: "Where to manage the subscription",
+    type: CheckoutResultDto,
+  })
+  portal(@Org() ctx: OrgContext) {
+    return this.billing.portal(ctx);
+  }
 }

@@ -142,6 +142,42 @@ describe("checkout", () => {
   });
 });
 
+describe("portal", () => {
+  const portal = (cookie: string) => postAuthed(app.baseUrl, cookie, "/billing/portal", {});
+
+  it("gives an owner and an admin a portal url once the org has a customer", async () => {
+    const { cookie, orgId } = await ownerOfNewOrg("portal-org");
+    const admin = await joinAs(orgId, "admin");
+    expect((await checkout(cookie, "pro_monthly")).status).toBe(201);
+    for (const c of [cookie, admin]) {
+      const res = await portal(c);
+      expect(res.status).toBe(201);
+      expect(((await res.json()) as { url: string }).url).toContain("/settings/billing");
+    }
+  });
+
+  it("refuses a member with forbidden", async () => {
+    const { cookie, orgId } = await ownerOfNewOrg("portal-roles");
+    const member = await joinAs(orgId, "member");
+    expect((await checkout(cookie, "pro_monthly")).status).toBe(201);
+    const refused = await portal(member);
+    expect(refused.status).toBe(403);
+    expect(await errorCode(refused)).toBe("forbidden");
+  });
+
+  it("answers not_found before any checkout created a customer", async () => {
+    const { cookie } = await ownerOfNewOrg("portal-none");
+    const res = await portal(cookie);
+    expect(res.status).toBe(404);
+    expect(await errorCode(res)).toBe("not_found");
+  });
+
+  it("answers unauthenticated without a session", async () => {
+    const res = await fetch(`${app.baseUrl}/billing/portal`, { method: "POST" });
+    expect(res.status).toBe(401);
+  });
+});
+
 describe("billing data", () => {
   it("is free with no purchases, pro once a subscription is active, and lists every purchase", async () => {
     const { cookie, orgId } = await ownerOfNewOrg("data-org");

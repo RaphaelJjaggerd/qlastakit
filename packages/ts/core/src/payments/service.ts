@@ -122,6 +122,22 @@ export async function createCheckout(
   return adapter.createCheckout({ organizationId: orgId, customerId, planId: plan.id });
 }
 
+/** Opens the customer portal for the active org. Owners and admins only; needs a customer from an earlier checkout. */
+export async function createPortal(
+  db: Db,
+  adapter: PaymentsAdapter,
+  ctx: OrgContext,
+): Promise<CheckoutResult> {
+  const { orgId } = await requireOrgRole(db, ctx, BILLING_ROLES);
+  const [existing] = await db
+    .select({ id: stripeCustomers.stripeCustomerId })
+    .from(stripeCustomers)
+    .where(eq(stripeCustomers.organizationId, orgId))
+    .limit(1);
+  if (!existing) throw new CodedError("not_found", "This organization has no billing account yet");
+  return adapter.createPortal({ customerId: existing.id });
+}
+
 /**
  * Records a completed one-time checkout or a subscription change. Idempotent: a one-time
  * purchase is keyed by its checkout session id, a subscription by its subscription id, so

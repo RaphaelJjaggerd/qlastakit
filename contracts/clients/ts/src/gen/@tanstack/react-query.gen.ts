@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createCheckout, createNote, getBilling, getHealth, listNotes, type Options, saveAvatarUpload, saveOrgLogoUpload, signAvatarUpload, signOrgLogoUpload } from '../sdk.gen';
-import type { CreateCheckoutData, CreateCheckoutResponse, CreateNoteData, CreateNoteResponse, GetBillingData, GetBillingResponse, GetHealthData, GetHealthResponse, ListNotesData, ListNotesResponse, SaveAvatarUploadData, SaveAvatarUploadResponse, SaveOrgLogoUploadData, SaveOrgLogoUploadResponse, SignAvatarUploadData, SignAvatarUploadResponse, SignOrgLogoUploadData, SignOrgLogoUploadResponse } from '../types.gen';
+import { createCheckout, createNote, createPortal, getBilling, getHealth, listNotes, type Options, saveAvatarUpload, saveOrgLogoUpload, signAvatarUpload, signOrgLogoUpload } from '../sdk.gen';
+import type { CreateCheckoutData, CreateCheckoutResponse, CreateNoteData, CreateNoteResponse, CreatePortalData, CreatePortalResponse, GetBillingData, GetBillingResponse, GetHealthData, GetHealthResponse, ListNotesData, ListNotesResponse, SaveAvatarUploadData, SaveAvatarUploadResponse, SaveOrgLogoUploadData, SaveOrgLogoUploadResponse, SignAvatarUploadData, SignAvatarUploadResponse, SignOrgLogoUploadData, SignOrgLogoUploadResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -102,6 +102,20 @@ export const createCheckoutMutation = (options?: Partial<Options<CreateCheckoutD
     const mutationOptions: UseMutationOptions<CreateCheckoutResponse, DefaultError, Options<CreateCheckoutData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await createCheckout({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const createPortalMutation = (options?: Partial<Options<CreatePortalData>>): UseMutationOptions<CreatePortalResponse, DefaultError, Options<CreatePortalData>> => {
+    const mutationOptions: UseMutationOptions<CreatePortalResponse, DefaultError, Options<CreatePortalData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createPortal({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

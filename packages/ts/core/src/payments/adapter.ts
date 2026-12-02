@@ -12,4 +12,6 @@ export interface PaymentsAdapter {
     customerId: string;
     planId: PlanId;
   }): Promise<{ url: string }>;
+  /** Opens the provider's hosted customer portal (switch interval, cancel) and returns its URL. */
+  createPortal(input: { customerId: string }): Promise<{ url: string }>;
 }

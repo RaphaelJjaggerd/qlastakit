@@ -129,6 +129,28 @@
         ]
       }
     },
+    "/billing/portal": {
+      "post": {
+        "operationId": "createPortal",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Where to manage the subscription",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutResult_Output"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "billing"
+        ]
+      }
+    },
     "/uploads/avatar/sign": {
       "post": {
         "operationId": "signAvatarUpload",

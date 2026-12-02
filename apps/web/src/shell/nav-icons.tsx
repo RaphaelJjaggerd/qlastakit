@@ -1,5 +1,6 @@
 import {
   IconBuilding,
+  IconCreditCard,
   IconLayoutDashboard,
   IconLock,
   IconUser,
@@ -14,6 +15,7 @@ export const navigationIconMap = {
   overview: IconLayoutDashboard,
   organization: IconBuilding,
   members: IconUsers,
+  billing: IconCreditCard,
   profile: IconUser,
   security: IconLock,
 } satisfies Record<string, Icon>;

@@ -4,6 +4,7 @@ import {
   type Billing,
   type CheckoutResult,
   createCheckout,
+  createPortal,
   getBilling,
   type OrgContext,
   type PaymentsAdapter,
@@ -16,6 +17,7 @@ export const BILLING = Symbol("BILLING");
 export interface BillingService {
   get(ctx: OrgContext): Promise<Billing>;
   checkout(ctx: OrgContext, input: unknown): Promise<CheckoutResult>;
+  portal(ctx: OrgContext): Promise<CheckoutResult>;
 }
 
 export const billingProvider = {
@@ -25,5 +27,6 @@ export const billingProvider = {
   useFactory: (adapter: PaymentsAdapter): BillingService => ({
     get: (ctx) => getBilling(getDb(), ctx),
     checkout: (ctx, input) => createCheckout(getDb(), adapter, ctx, input),
+    portal: (ctx) => createPortal(getDb(), adapter, ctx),
   }),
 };

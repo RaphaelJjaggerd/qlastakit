@@ -17,6 +17,7 @@ const db = new Proxy(
 const adapter: PaymentsAdapter = {
   createCustomer: () => Promise.reject(new Error("adapter must not be reached")),
   createCheckout: () => Promise.reject(new Error("adapter must not be reached")),
+  createPortal: () => Promise.reject(new Error("adapter must not be reached")),
 };
 const code = async (p: Promise<unknown>) => ((await p.catch((e: unknown) => e)) as CodedError).code;
 

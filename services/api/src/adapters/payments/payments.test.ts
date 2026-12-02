@@ -44,11 +44,27 @@ describe("stripe adapter", () => {
         mode: "subscription",
         customer: "cus_1",
         line_items: [{ price: "price_y", quantity: 1 }],
-        success_url: "https://app.test/billing?checkout=success",
+        success_url: "https://app.test/settings/billing?checkout=success",
         metadata: { organizationId: "org1", planId: "pro_yearly" },
         subscription_data: { metadata: { organizationId: "org1", planId: "pro_yearly" } },
       }),
     );
+  });
+
+  it("opens the portal for the customer with its own return url", async () => {
+    const portalCreate = vi.fn(async () => ({ url: "https://portal.stripe.test/p" }));
+    const adapter = createStripePaymentsAdapter({
+      client: { billingPortal: { sessions: { create: portalCreate } } } as never,
+      appUrl: "https://app.test",
+      prices,
+    });
+    expect(await adapter.createPortal({ customerId: "cus_1" })).toEqual({
+      url: "https://portal.stripe.test/p",
+    });
+    expect(portalCreate).toHaveBeenCalledWith({
+      customer: "cus_1",
+      return_url: "https://app.test/settings/billing",
+    });
   });
 
   it("uses payment mode for the one-time product", async () => {

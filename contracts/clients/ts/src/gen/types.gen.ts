@@ -151,6 +151,22 @@ export type CreateCheckoutResponses = {
 
 export type CreateCheckoutResponse = CreateCheckoutResponses[keyof CreateCheckoutResponses];
 
+export type CreatePortalData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/billing/portal';
+};
+
+export type CreatePortalResponses = {
+    /**
+     * Where to manage the subscription
+     */
+    201: CheckoutResultOutput;
+};
+
+export type CreatePortalResponse = CreatePortalResponses[keyof CreatePortalResponses];
+
 export type SignAvatarUploadData = {
     body: SignUploadInput;
     path?: never;

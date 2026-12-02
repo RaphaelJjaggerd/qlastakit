@@ -65,6 +65,15 @@ export const navigationConfig: NavNode[] = [
     authority: ["owner", "admin"],
     subMenu: [],
   },
+  {
+    key: "org-billing",
+    path: "/settings/billing",
+    titleKey: "nav.orgBilling",
+    icon: "billing",
+    type: "item",
+    authority: ["owner", "admin"],
+    subMenu: [],
+  },
 ];
 
 /** The top-level node that is, or contains, the item with this key. */

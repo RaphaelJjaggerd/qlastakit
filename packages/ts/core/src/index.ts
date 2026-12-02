@@ -24,4 +24,10 @@ export {
   SignUploadResult,
 } from "./uploads/schema";
 export { saveAvatar, saveOrgLogo, signAvatar, signOrgLogo } from "./uploads/service";
-export { createCheckout, currentPlan, getBilling, recordPurchase } from "./payments/service";
+export {
+  createCheckout,
+  createPortal,
+  currentPlan,
+  getBilling,
+  recordPurchase,
+} from "./payments/service";

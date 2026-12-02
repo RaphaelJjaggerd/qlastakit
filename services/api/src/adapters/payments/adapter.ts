@@ -15,12 +15,15 @@ export function createFakePaymentsAdapter(options: { appUrl: string }): Payments
       return { customerId: `cus_fake_${organizationId}` };
     },
     async createCheckout({ planId }) {
-      return { url: `${options.appUrl}/billing?fake_checkout=${planId}` };
+      return { url: `${options.appUrl}/settings/billing?fake_checkout=${planId}` };
+    },
+    async createPortal() {
+      return { url: `${options.appUrl}/settings/billing?fake_portal=1` };
     },
   };
 }
 
-type StripeClient = Pick<Stripe, "customers" | "checkout">;
+type StripeClient = Pick<Stripe, "customers" | "checkout" | "billingPortal">;
 
 export function createStripePaymentsAdapter(options: {
   client: StripeClient;
@@ -45,12 +48,19 @@ export function createStripePaymentsAdapter(options: {
         customer: customerId,
         client_reference_id: organizationId,
         line_items: [{ price: prices[planId], quantity: 1 }],
-        success_url: `${appUrl}/billing?checkout=success`,
-        cancel_url: `${appUrl}/billing?checkout=cancelled`,
+        success_url: `${appUrl}/settings/billing?checkout=success`,
+        cancel_url: `${appUrl}/settings/billing?checkout=cancelled`,
         metadata,
         ...(subscription ? { subscription_data: { metadata } } : {}),
       });
       if (!session.url) throw new Error("Stripe returned a checkout session with no URL");
+      return { url: session.url };
+    },
+    async createPortal({ customerId }) {
+      const session = await client.billingPortal.sessions.create({
+        customer: customerId,
+        return_url: `${appUrl}/settings/billing`,
+      });
       return { url: session.url };
     },
   };
