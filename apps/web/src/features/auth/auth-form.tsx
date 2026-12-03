@@ -16,13 +16,19 @@ const ERROR_KEYS: Record<string, MessageKey> = {
 };
 
 // What the sign-in screen says about the verification link the user just followed.
-export type AuthNotice = "verified" | "linkInvalid" | "passwordReset" | "accountNotLinked";
+export type AuthNotice =
+  | "verified"
+  | "linkInvalid"
+  | "passwordReset"
+  | "accountNotLinked"
+  | "signInFailed";
 
 const NOTICE_KEYS: Record<AuthNotice, MessageKey> = {
   verified: "auth.notice.verified",
   linkInvalid: "auth.notice.linkInvalid",
   passwordReset: "auth.notice.passwordReset",
   accountNotLinked: "auth.notice.accountNotLinked",
+  signInFailed: "auth.notice.signInFailed",
 };
 
 const field = (form: FormData, name: string) => {
@@ -52,17 +58,20 @@ export function AuthForm({
   // Google is offered only when the deploy has it on; a failed lookup just hides the button.
   const google = useQuery(getPublicConfigOptions()).data?.googleSignIn === true;
 
+  const acceptURL = invite
+    ? `/accept-invitation/${encodeURIComponent(invite)}?${new URLSearchParams({ email: invitedEmail ?? "" })}`
+    : undefined;
+
   async function onGoogle() {
     setPending(true);
     setError(null);
     const { sessionSource } = router.options.context;
-    const acceptURL = invite
-      ? `/accept-invitation/${encodeURIComponent(invite)}?${new URLSearchParams({ email: invitedEmail ?? "" })}`
-      : undefined;
+    // A failure at Google returns to sign-in carrying the invite, so the way to accept stays open.
+    const retry = invite ? new URLSearchParams({ invite, email: invitedEmail ?? "" }) : null;
     // On success the browser is already on its way to Google; only a start failure returns.
     const failure = await sessionSource.signInWithGoogle(
       acceptURL ?? appConfig.authenticatedEntryPath,
-      "/sign-in",
+      retry ? `/sign-in?${retry}` : "/sign-in",
     );
     if (failure !== null) {
       setPending(false);
@@ -84,9 +93,6 @@ export function AuthForm({
     // Auth redirects the browser to this URL on success (a full reload) and, for an unverified
     // address, sends the fresh verification link back to it, so it is the accept page itself.
     const verifiedURL = query ? `${appConfig.emailVerifiedPath}&${query}` : undefined;
-    const acceptURL = invite
-      ? `/accept-invitation/${encodeURIComponent(invite)}?${new URLSearchParams({ email: invitedEmail ?? "" })}`
-      : undefined;
     const failure = signUp
       ? await sessionSource.signUp(field(form, "name"), email, password, verifiedURL)
       : await sessionSource.signIn(email, password, acceptURL);

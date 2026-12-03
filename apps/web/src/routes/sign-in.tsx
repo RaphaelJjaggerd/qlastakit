@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { appConfig } from "@/config/app.config";
-import { AuthForm } from "@/features/auth/auth-form";
+import { type AuthNotice, AuthForm } from "@/features/auth/auth-form";
 
 export const Route = createFileRoute("/sign-in")({
   // The auth layout frames its own content, so no padding or footer from the container.
@@ -30,12 +30,18 @@ export const Route = createFileRoute("/sign-in")({
   component: SignIn,
 });
 
+// `?error=` comes from the verification link (a bad or expired token) or from a Google sign-in
+// that came back without a session (not linked, consent cancelled, ...).
+function errorNotice(error: string): AuthNotice {
+  if (error === "account_not_linked") return "accountNotLinked";
+  if (error === "invalid_token" || error === "token_expired") return "linkInvalid";
+  return "signInFailed";
+}
+
 function SignIn() {
   const { verified, reset, error, invite, email } = Route.useSearch();
   const notice = error
-    ? error === "account_not_linked"
-      ? "accountNotLinked"
-      : "linkInvalid"
+    ? errorNotice(error)
     : verified
       ? "verified"
       : reset

@@ -6208,8 +6208,8 @@ Ref: supastarter (study): payments, storage, AI.
   `account_not_linked`.
 - Done when: the builder's checks pass and the card closes awaiting the owner.
 - Sign-off (owner, after close): Google sign-in works locally.
-- Status: todo
-- Retries: 1
+- Status: done
+- Retries: 2
 - Log:
   - 2026-12-03: Built Google sign-in on fakes; awaiting the owner's sign-off above. Env
     `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (both in `.env.example`, empty). `auth.ts`
@@ -6274,6 +6274,25 @@ Ref: supastarter (study): payments, storage, AI.
       - [minor] `auth-form.test.tsx:97-143`: `vi.unstubAllGlobals()` runs at the end of each
         test body, so a failing assertion leaves `fetch` stubbed for later tests, and
         `configureApi("http://localhost/api")` is never undone. Use `afterEach`.
+  - 2026-12-03 (retry 2): Fixed every finding. [must] red runs, each seen failing on a
+    mutation and green after revert: API "reports it off and refuses the provider" (with
+    `isGoogleOn` forced true), API "refuses to boot with only one of the two variables"
+    (with the `superRefine` Google block disabled), web click test (with `errorCallbackURL`
+    sent as `/`; it failed), and the new invite and "did not finish" tests (the last with the
+    unknown-code mapping returning `linkInvalid`; it failed). The mutations were reverted
+    (`git diff` shows no change to `auth.ts`, `env.ts`, `session.ts`). Minors: the off test now
+    asserts 404 and code `PROVIDER_NOT_FOUND` (the run passed with those values, so they are
+    what Better Auth returns); `sign-in.tsx` maps `invalid_token`/`token_expired` to the
+    link-invalid notice, `account_not_linked` to its notice and any other code to a new
+    "Sign-in did not finish. Try again." notice; a Google start from an invitation now sends
+    `/sign-in?invite=…&email=…` as the error callback; the accept-invitation URL is built once
+    in `auth-form.tsx`; `vi.unstubAllGlobals()` moved to an `afterEach` (the global
+    `configureApi` base URL is still not reset; it is a module setting and the other tests
+    in the file do not read it). Decision: other verification-error codes beyond those two
+    now show the generic notice, which I did not check against Better Auth's full list.
+    Still not run: nothing talks to Google, and no browser was opened. `scripts/verify.sh`
+    passed. Wishes: a lint or check that fails a card log lacking a red run per new test (this
+    [must] is the fourth card in a row).
 
 ## 3.G Phase 3 gate
 - Read: PRD §8, docs/STANDARDS.md, scripts/verify.sh

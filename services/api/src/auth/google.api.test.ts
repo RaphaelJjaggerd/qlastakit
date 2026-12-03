@@ -25,7 +25,9 @@ describe("google sign-in off", () => {
 
   it("reports it off and refuses the provider", async () => {
     expect(await config(app.baseUrl)).toEqual({ googleSignIn: false });
-    expect((await signInWithGoogle(app.baseUrl)).status).toBeGreaterThanOrEqual(400);
+    const res = await signInWithGoogle(app.baseUrl);
+    expect(res.status).toBe(404);
+    expect(((await res.json()) as { code: string }).code).toBe("PROVIDER_NOT_FOUND");
   });
 });
 

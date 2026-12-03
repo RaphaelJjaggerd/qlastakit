@@ -3,7 +3,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { getRouter } from "../../router";
 import { sessionFor } from "../../test-session";
 
@@ -11,6 +11,9 @@ vi.mock("@qlastakit/api-client", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   configureApi: () => {},
 }));
+
+// A test that fails mid-way must not leave fetch stubbed for the next one.
+afterEach(() => vi.unstubAllGlobals());
 
 const failing =
   (status: number, code: string): typeof globalThis.fetch =>
@@ -89,6 +92,13 @@ test("an unlinked Google account lands on sign-in with the verify-or-reset notic
   expect(notice).not.toHaveTextContent("invalid or has expired");
 });
 
+test("a Google sign-in that did not finish says so, not that a link expired", async () => {
+  await open("/sign-in?error=access_denied", failing(500, "UNUSED"));
+  const notice = await screen.findByRole("status");
+  expect(notice).toHaveTextContent("Sign-in did not finish");
+  expect(notice).not.toHaveTextContent("invalid or has expired");
+});
+
 // The deploy's public config comes through the generated client, which uses the global fetch.
 async function stubConfig(googleSignIn: boolean) {
   // A relative base URL cannot build a Request in Node, so the real client gets an absolute one.
@@ -117,7 +127,6 @@ test("the Google button is shown only when the deploy has Google on", async () =
   await stubConfig(true);
   await open("/sign-in", failing(500, "UNUSED"));
   expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeInTheDocument();
-  vi.unstubAllGlobals();
 });
 
 test("the Google button starts Google sign-in and returns failures to the sign-in screen", async () => {
@@ -140,7 +149,25 @@ test("the Google button starts Google sign-in and returns failures to the sign-i
     callbackURL: "/",
     errorCallbackURL: "/sign-in",
   });
-  vi.unstubAllGlobals();
+});
+
+test("a Google start from an invitation returns failures to sign-in with the invite kept", async () => {
+  await stubConfig(true);
+  const bodies: Record<string, unknown>[] = [];
+  const social = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    bodies.push((await new Request(input, init).json()) as Record<string, unknown>);
+    return new Response(JSON.stringify({ url: "https://accounts.example/auth", redirect: false }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof globalThis.fetch;
+  await open("/sign-in?invite=inv1&email=a%40example.com", social);
+  await userEvent.click(await screen.findByRole("button", { name: "Continue with Google" }));
+  await vi.waitFor(() => expect(bodies).toHaveLength(1));
+  expect(bodies[0]).toMatchObject({
+    callbackURL: "/accept-invitation/inv1?email=a%40example.com",
+    errorCallbackURL: "/sign-in?invite=inv1&email=a%40example.com",
+  });
 });
 
 test("a short-password rejection shows the password-length message", async () => {
