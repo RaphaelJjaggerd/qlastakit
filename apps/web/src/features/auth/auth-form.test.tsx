@@ -77,12 +77,18 @@ test("the verified link lands on sign-in with a confirmation", async () => {
   expect(await screen.findByRole("status")).toHaveTextContent("Your email address is confirmed.");
 });
 
-test("a bad verification token lands on sign-in with an invalid-link notice", async () => {
-  await open("/sign-in?error=invalid_token", failing(500, "UNUSED"));
-  expect(await screen.findByRole("status")).toHaveTextContent(
-    "That link is invalid or has expired.",
-  );
-});
+// The verify-email route redirects to `/sign-in?verified=1&error=<CODE>` with Better Auth's
+// upper-case keys (auth.api.test.ts asserts `INVALID_TOKEN` exactly; the others are read from
+// better-auth's email-verification.mjs `redirectOnError` calls).
+test.each(["INVALID_TOKEN", "TOKEN_EXPIRED", "USER_NOT_FOUND", "INVALID_USER"])(
+  "a verification link that failed with %s lands on sign-in with an invalid-link notice",
+  async (code) => {
+    await open(`/sign-in?verified=1&error=${code}`, failing(500, "UNUSED"));
+    const notice = await screen.findByRole("status");
+    expect(notice).toHaveTextContent("That link is invalid or has expired.");
+    expect(notice).not.toHaveTextContent("Your email address is confirmed");
+  },
+);
 
 test("an unlinked Google account lands on sign-in with the verify-or-reset notice", async () => {
   await open("/sign-in?error=account_not_linked", failing(500, "UNUSED"));

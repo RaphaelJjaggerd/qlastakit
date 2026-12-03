@@ -67,11 +67,11 @@ export function AuthForm({
     setError(null);
     const { sessionSource } = router.options.context;
     // A failure at Google returns to sign-in carrying the invite, so the way to accept stays open.
-    const retry = invite ? new URLSearchParams({ invite, email: invitedEmail ?? "" }) : null;
+    const errorSearch = invite ? new URLSearchParams({ invite, email: invitedEmail ?? "" }) : null;
     // On success the browser is already on its way to Google; only a start failure returns.
     const failure = await sessionSource.signInWithGoogle(
       acceptURL ?? appConfig.authenticatedEntryPath,
-      retry ? `/sign-in?${retry}` : "/sign-in",
+      errorSearch ? `/sign-in?${errorSearch}` : "/sign-in",
     );
     if (failure !== null) {
       setPending(false);

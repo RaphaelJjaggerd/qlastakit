@@ -106,7 +106,7 @@ describe("email verification", () => {
     bad.searchParams.set("token", "garbage");
     const res = await fetch(bad, { redirect: "manual" });
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toMatch(/error=invalid_token/i);
+    expect(res.headers.get("location")).toMatch(/[?&]error=INVALID_TOKEN(&|$)/);
     expect((await signIn(app.baseUrl, email)).response.status).toBe(403);
   });
 });

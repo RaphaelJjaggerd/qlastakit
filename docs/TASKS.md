@@ -6208,7 +6208,7 @@ Ref: supastarter (study): payments, storage, AI.
   `account_not_linked`.
 - Done when: the builder's checks pass and the card closes awaiting the owner.
 - Sign-off (owner, after close): Google sign-in works locally.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
   - 2026-12-03: Built Google sign-in on fakes; awaiting the owner's sign-off above. Env
@@ -6342,6 +6342,24 @@ Ref: supastarter (study): payments, storage, AI.
     review; the two returns differ (missing red runs, then a regression from widening an
     out-of-card minor with guessed error codes), so the next attempt is narrowed to codes
     read from the source and tests on real URLs.
+  - 2026-12-03 (retry 3): Fixed the two [must]s, the two [minor]s. Codes read from the
+    installed better-auth 1.7.28 `api/routes/email-verification.mjs` `redirectOnError` calls
+    (lines 180-195, 277-278): `INVALID_TOKEN`, `TOKEN_EXPIRED`, `USER_NOT_FOUND`,
+    `INVALID_USER`. `sign-in.tsx` now names those four (`VERIFY_LINK_ERRORS`) as the
+    link-invalid notice, `account_not_linked` keeps its notice, everything else gets the
+    generic "did not finish" notice. Decision: `USER_NOT_FOUND` and `INVALID_USER` show the
+    link-invalid notice too (the link does not work for this account). Order followed:
+    `auth.api.test.ts:109` tightened first from `/error=invalid_token/i` to
+    `/[?&]error=INVALID_TOKEN(&|$)/` (passed, so it is what the API sends); then the web
+    test became `test.each` over the four codes on `/sign-in?verified=1&error=<CODE>` and
+    was run against the unchanged `sign-in.tsx`: all four failed ("Sign-in did not finish"
+    shown); green after the fix. Invite test red run, mutation named: the Google error
+    callback forced to bare `"/sign-in"` in `auth-form.tsx`; it failed on `errorCallbackURL`
+    and was reverted. `retry` renamed `errorSearch`. Only the API test line, the web
+    verification test, `sign-in.tsx` and that rename changed. `scripts/verify.sh` passed.
+    Still not run: nothing talks to Google, no browser opened, and `TOKEN_EXPIRED`,
+    `USER_NOT_FOUND` and `INVALID_USER` have no API test producing them (only the codes read
+    from source). Stubs: none. Wishes: none new.
 
 ## 3.G Phase 3 gate
 - Read: PRD §8, docs/STANDARDS.md, scripts/verify.sh

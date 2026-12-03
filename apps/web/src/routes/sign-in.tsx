@@ -30,11 +30,16 @@ export const Route = createFileRoute("/sign-in")({
   component: SignIn,
 });
 
-// `?error=` comes from the verification link (a bad or expired token) or from a Google sign-in
-// that came back without a session (not linked, consent cancelled, ...).
+// `?error=` has two senders with different spellings:
+// - The verification link (better-auth `email-verification.mjs`, `redirectOnError`) sends its
+//   upper-case error keys: INVALID_TOKEN, TOKEN_EXPIRED, USER_NOT_FOUND, INVALID_USER.
+// - The Google callback (`callback.mjs`) sends lower-case words, e.g. `account_not_linked`,
+//   or `access_denied` when consent is cancelled.
+const VERIFY_LINK_ERRORS = ["INVALID_TOKEN", "TOKEN_EXPIRED", "USER_NOT_FOUND", "INVALID_USER"];
+
 function errorNotice(error: string): AuthNotice {
   if (error === "account_not_linked") return "accountNotLinked";
-  if (error === "invalid_token" || error === "token_expired") return "linkInvalid";
+  if (VERIFY_LINK_ERRORS.includes(error)) return "linkInvalid";
   return "signInFailed";
 }
 
