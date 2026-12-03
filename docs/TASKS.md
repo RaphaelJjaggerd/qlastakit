@@ -6583,9 +6583,14 @@ Ref: supastarter (study): payments, storage, AI.
   message a second reply; no console errors) to a smoke step that runs only when the AI
   adapter is `fake`, so the local and container runs cover it.
 - Done when: runtime: the smoke test passes against the containers through the proxy.
-- Status: todo
+- Status: blocked
 - Retries: 0
 - Log:
+  - 2026-12-03: blocked, waiting for: the Phase 3 gate (3.G) signed on `origin/main`. I ran
+    `git fetch origin`; `origin/main` is at `0aa6af3` (merge of PR #3, phase-2) and there is
+    no `origin/phase-3`, so 3.G's "owner pushes the branch, opens the PR, CI is green" has not
+    happened. Local `main` has no commits `origin/main` lacks. Nothing built; `phase-4` not
+    created. Unblock: the owner merges phase-3, then set this card back to `todo`.
 
 ## 4.1a Production env is explicit
 - Read: PRD §2.3, §2.6
