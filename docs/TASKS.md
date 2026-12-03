@@ -6209,7 +6209,7 @@ Ref: supastarter (study): payments, storage, AI.
 - Done when: the builder's checks pass and the card closes awaiting the owner.
 - Sign-off (owner, after close): Google sign-in works locally.
 - Status: todo
-- Retries: 3
+- Retries: 0
 - Log:
   - 2026-12-03: Built Google sign-in on fakes; awaiting the owner's sign-off above. Env
     `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (both in `.env.example`, empty). `auth.ts`
@@ -6328,6 +6328,20 @@ Ref: supastarter (study): payments, storage, AI.
     - Standards:
       - [minor] Mysterious name (possible): `auth-form.tsx:70` `retry` holds the error
         callback's search params, not a retry. `errorSearch` or similar says what it is.
+  - Hint: `/sign-in?error=` has two senders with different spellings (verify-email sends
+    Better Auth's upper-case keys such as `INVALID_TOKEN` and `TOKEN_EXPIRED`, the OAuth
+    callback sends lower-case words such as `account_not_linked`), and the retry guessed the
+    first set instead of reading it; take every code the screen maps from the installed
+    Better Auth files the second return cites, name each one explicitly, and keep the
+    generic notice only for what is left. A web test may open only a URL that an API test
+    asserts exactly, so tighten `auth.api.test.ts:109` to the exact code first, then show
+    the web verification tests red against the current `sign-in.tsx`. Change nothing else:
+    the Google build itself passed review, so this attempt is the two [must]s, the two
+    [minor]s, and a log that names the mutation behind every red run.
+  - Advised: 2026-12-03: hint. The card and PRD §2.3 are sound and the Google work passed
+    review; the two returns differ (missing red runs, then a regression from widening an
+    out-of-card minor with guessed error codes), so the next attempt is narrowed to codes
+    read from the source and tests on real URLs.
 
 ## 3.G Phase 3 gate
 - Read: PRD §8, docs/STANDARDS.md, scripts/verify.sh
