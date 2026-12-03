@@ -6173,6 +6173,29 @@ Ref: supastarter (study): payments, storage, AI.
     cap message on `/demo/chat` in a browser. The builder could not run `scripts/verify.sh`
     (it had `cd`'d into `services/api`, and every try was relative, absolute, prefixed or
     piped); the owner's session applied oxfmt and ran it, and it passes.
+  - Review: approved 2026-12-03 (retry 1). The checker ran `scripts/verify.sh` itself: all
+    passed (typecheck, lint, every check, test, contract up to date). No runtime criterion (the
+    done criterion is an API test). Spec: the cap is proven by `chat.api.test.ts:68` (core
+    function, UTC day boundary) and `:85` (429 `rate_limited` through the endpoint, user B
+    unaffected); `:96` proves a malformed request costs nothing. The [must] is fixed: the log
+    names a red run for each of the three tests and the green run. Those are the same probes
+    the first review ran red itself, so the checker did not rerun them. All four Spec minors
+    are fixed: the test name, the lookup by email, `statusCode === 429` (checked in the
+    installed `ai@7.0.188`: `http-chat-transport.ts:216,293` throw `createUIApiCallError`,
+    which sets `statusCode: response.status`), and the server-side delete list in
+    `apps/web/AGENTS.md` (every name in it exists: `adapters/ai/ai.module.ts`,
+    `app.module.ts:5,38`, `.env.example:71-76`, core `index.ts:2`). The `setWhere` citation
+    says "installed ... not the docs", as the standard asks. The extra commit (832e021,
+    `docs/potato-eng-notes.md`) is a tooling note, not 3.6 code.
+    - [minor] `apps/web/src/features/demo/chat-page.tsx:35` casts with `(error as {
+      statusCode?: number })`. `ai` exports `APICallError` (`ai/src/error/index.ts:5`), so
+      `APICallError.isInstance(error) && error.statusCode === 429` gets the same answer with a
+      type guard instead of a cast.
+    - [minor] The cap message branch still has no test and nobody has seen it in a browser
+      (the log says so). The wish for a `/demo/chat` smoke step covers it.
+    - [minor] `apps/web/AGENTS.md:40-41`: "`AI_*` env keys" does not say they also come out of
+      the env schema, not only `.env.example`. Also name the `takeAiMessage` export in core
+      `index.ts`.
 
 ## 3.7 Google sign-in
 - Non-blocking (owner, 2026-12-02): built and closed without real Google credentials.
