@@ -6538,6 +6538,27 @@ Ref: supastarter (study): payments, storage, AI.
     ran it; it covers no change to these card texts, so it proves only that nothing else
     broke). Stubs: none. Wishes: none new.
   - Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green.
+  - Review: approved 2026-12-03. The checker ran `scripts/verify.sh` itself: all passed. No
+    runtime criterion. The diff edits `docs/TASKS.md` only. Checked: the 4.1b `[must]` is
+    fixed (a later commit in the range counts, with a fixture for it); both `[minor]`s are
+    applied (`\bred\b` with a "required"/"covered" fixture; `resend` dropped, `@ai-sdk/*`
+    added, decisions on `ai` and `better-auth` required). The claims behind them hold:
+    `services/api/package.json` has no `resend`, `@ai-sdk/openai-compatible` is imported
+    only in `adapters/ai/adapter.ts:4`, `ai` in `adapters/ai/adapter.ts:5` and
+    `features/chat/chat.controller.ts:13`, and `better-auth` in `auth/*` and `app.ts:8`.
+    - Spec:
+      - [minor] 4.1b (`docs/TASKS.md`, 4.1b Build): "any later commit … must add a line
+        containing `red`" is satisfied by the review commit itself. A returned review's
+        findings usually say "no red run named", so once the check fires at the first review,
+        the review commit turns it green and the retry no longer has to add the line. The
+        first review still catches the gap; the implementer of 4.1b may want to skip commits
+        whose subject starts `review ` or count only lines under the card's own `Log:`.
+      - [minor] 4.1c Done when still probes "each of the four names". If the logged decision
+        bans `ai` or `better-auth`, the criteria do not require a probe for it. Say "each
+        banned name".
+      - [minor] The retry log says "the card now logs a decision for `ai`". The card asks
+        its implementer to log one; no decision exists yet.
+    - Standards: no findings.
 
 # Phase 4: The reference deploy
 
