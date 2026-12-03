@@ -6393,8 +6393,8 @@ Ref: supastarter (study): payments, storage, AI.
 - Done when: the six steps of the 0.G gate are logged for this phase, even if a decision
   is "nothing"; the card closes with
   `Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green`.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-12-03: gate steps. Method: I grepped `docs/TASKS.md` for `[must]`, `Review:
     returned`, `blocked` and `Wish` over the Phase 3 range (`:4997-6390`) and read the cited
@@ -6495,6 +6495,38 @@ Ref: supastarter (study): payments, storage, AI.
     each new test red; a runtime criterion is not `done` unless the run is named, now
     backed by 4.1b for the first) and the PRD §2.3 and §7 0.7 amendments.
   - Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green.
+  - Review: returned 2026-12-03. The checker ran `scripts/verify.sh` itself: all passed. No
+    runtime criterion. Checked against the file: the 9 `Review: returned` lines, all 19
+    `[must]` lines in `:4997-6390` (each has a decision in step 3), the 17 wish lines, the
+    three blocked reasons, the gate asks at `:5118`, `:5362`, `:5414`, `:5470`, `:5538`,
+    `:6258`, `:6389`, and the Phase 4 count (10 cards plus the gate). The product line count
+    reproduces with the 2.G paths and excludes: 8914.
+    - Spec:
+      - [must] Card 4.1b (`docs/TASKS.md`, 4.1b Build): as written, the check can never go
+        green again once it fires. It walks every commit in `origin/main..HEAD` and demands
+        that *the same commit* add a `red` line. The card itself says the first run that sees
+        a missing line is the review's; the review returns the card, the retry commit adds
+        the red line, and the original commit still has none, so verify stays red for the
+        rest of the branch unless history is rewritten (which the loop does not do). The
+        same holds for any 4.1 or 4.1a commit made before 4.1b lands, which would fail
+        4.1b's own "verify passes on the repo". Fix the card: accept a `red` line added in
+        that commit or any later commit in the range (or key the check to the card log at
+        HEAD), and add a fixture for "test commit without the line, later commit adds it:
+        passes".
+      - [minor] Card 4.1c: the ban list does not match the vendors the repo has, and the card
+        then deletes the STANDARDS line that covers vendors in general. `resend` is not an
+        installed package (the adapter calls `fetch`, `services/api/src/adapters/email/
+        adapter.ts:55`), so that ban and its probe prove nothing. The AI provider
+        `@ai-sdk/openai-compatible` (`adapters/ai/adapter.ts:4`) is not on the list, and
+        `ai` is imported in `features/chat/chat.controller.ts:13`. Either add `@ai-sdk/*`
+        and log a decision on `ai` (as the card already does for `better-auth`), or keep the
+        STANDARDS line for vendors the ban does not list.
+      - [minor] Card 4.1b says "a line containing the word `red`". Say whole word: a
+        substring match passes on words like "required" or "covered", which are common in
+        card logs.
+    - Standards: no findings. The new STANDARDS line is a judgement call with cited cases,
+      and the edited runtime line claims only what the logs show. The log's method
+      paragraph says what was and was not read.
 
 # Phase 4: The reference deploy
 
