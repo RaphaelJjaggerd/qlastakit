@@ -127,3 +127,8 @@ One entry per finding: date, what happened, suggested fix.
   itself after `/task` and hand the result to `/review`. Verify also failed oxfmt on two
   files the builder had edited after its last format; a `pnpm format` step before verify in
   `/task` would save a round.
+- Recurred on the 3.6 retry the same day (`../../scripts/verify.sh 2>&1 | tail`,
+  `scripts/verify.sh 2>&1 | tail -25`, absolute paths, `Set-Location`). Three of three
+  retries (2.6a, 3.2, 3.6) stopped this way, while first runs pass verify. A retry starts by
+  running the returned test file from inside the package (`cd services/api`), and the shell
+  stays there. The loop's cost: one stop per returned card.
