@@ -5802,7 +5802,7 @@ Ref: supastarter (study): payments, storage, AI.
 - Sign-off (owner, after close): a test-card checkout, the one-time purchase, the
   interval switch and cancel update the page (hosted Stripe pages, with the Stripe CLI
   forwarding).
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-12-01: blocked, waiting for: human precondition (Stripe test-mode keys and
@@ -5881,6 +5881,22 @@ Ref: supastarter (study): payments, storage, AI.
     is avoided: core takes the org from the session and needs the owner or admin role.
     - [minor] The log should say "Ref: supastarter (study)" and name the defect it avoided.
       The 3.2 seat-sync idea is out of scope: the PRD has no per-seat plans.
+  - 2026-12-03: retry done. Fixed the [must]: "gives an owner and an admin a portal url" now
+    asserts `/settings/billing?fake_portal=1`. Minors fixed: one `customerIdOf(db, orgId)` in
+    core `service.ts` replaces the three lookups; the Stripe `createPortal` says its call
+    comes from the installed stripe types, not the docs (not fetched). Red runs (each
+    reverted): fake portal returning the checkout URL failed "gives an owner and an admin a
+    portal url" (`Received: ".../settings/billing?fake_checkout=pro_monthly"`); core roles
+    widened to `member` and a missing customer given a placeholder failed "refuses a member
+    with forbidden" and "answers not_found before any checkout created a customer"; Stripe
+    `return_url` set to `/billing` failed "opens the portal for the customer with its own
+    return url". Minors left: the page-wide error and the missing `already_subscribed`
+    message, `checkout` read from `window.location.search`, the hard-coded `"en"` locale and
+    raw Stripe status, the `CheckoutResult` name for the portal. They are page polish for the
+    owner's browser sign-off. Ref: supastarter (study); nothing copied, its portal ownership
+    skip avoided (core takes the org from the session, owner or admin only). The builder could
+    not run `scripts/verify.sh` (every try was prefixed or piped, so none matched the allow
+    rule); the owner's session ran it, applied oxfmt to the two changed files, and it passes.
 
 ## 3.5 AI chat demo
 - Non-blocking (owner, 2026-12-02): built and closed on the `fake` AI adapter (the runtime

@@ -56,6 +56,8 @@ export function createStripePaymentsAdapter(options: {
       if (!session.url) throw new Error("Stripe returned a checkout session with no URL");
       return { url: session.url };
     },
+    // billingPortal.sessions.create({ customer, return_url }): from the installed stripe
+    // types, not the Stripe docs (not fetched).
     async createPortal({ customerId }) {
       const session = await client.billingPortal.sessions.create({
         customer: customerId,

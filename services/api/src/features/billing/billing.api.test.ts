@@ -152,7 +152,9 @@ describe("portal", () => {
     for (const c of [cookie, admin]) {
       const res = await portal(c);
       expect(res.status).toBe(201);
-      expect(((await res.json()) as { url: string }).url).toContain("/settings/billing");
+      expect(((await res.json()) as { url: string }).url).toContain(
+        "/settings/billing?fake_portal=1",
+      );
     }
   });
 

@@ -73,13 +73,18 @@ export async function getBilling(db: Db, ctx: OrgContext): Promise<Billing> {
 // One customer per org, created on first checkout. The row is inserted with ON CONFLICT DO
 // NOTHING and read back, so two racing checkouts end with the same row; the adapter's
 // createCustomer is idempotent per org, so both get the same provider customer.
-async function customerFor(db: Db, adapter: PaymentsAdapter, orgId: string): Promise<string> {
-  const [existing] = await db
+async function customerIdOf(db: Db, orgId: string): Promise<string | undefined> {
+  const [row] = await db
     .select({ id: stripeCustomers.stripeCustomerId })
     .from(stripeCustomers)
     .where(eq(stripeCustomers.organizationId, orgId))
     .limit(1);
-  if (existing) return existing.id;
+  return row?.id;
+}
+
+async function customerFor(db: Db, adapter: PaymentsAdapter, orgId: string): Promise<string> {
+  const existing = await customerIdOf(db, orgId);
+  if (existing) return existing;
   const [org] = await db
     .select({ name: organization.name })
     .from(organization)
@@ -93,13 +98,9 @@ async function customerFor(db: Db, adapter: PaymentsAdapter, orgId: string): Pro
     .insert(stripeCustomers)
     .values({ organizationId: orgId, stripeCustomerId: customerId })
     .onConflictDoNothing();
-  const [row] = await db
-    .select({ id: stripeCustomers.stripeCustomerId })
-    .from(stripeCustomers)
-    .where(eq(stripeCustomers.organizationId, orgId))
-    .limit(1);
+  const row = await customerIdOf(db, orgId);
   if (!row) throw new Error("stripe customer row missing after insert");
-  return row.id;
+  return row;
 }
 
 /** Starts a checkout for the active org. Owners and admins only. */
@@ -129,13 +130,10 @@ export async function createPortal(
   ctx: OrgContext,
 ): Promise<CheckoutResult> {
   const { orgId } = await requireOrgRole(db, ctx, BILLING_ROLES);
-  const [existing] = await db
-    .select({ id: stripeCustomers.stripeCustomerId })
-    .from(stripeCustomers)
-    .where(eq(stripeCustomers.organizationId, orgId))
-    .limit(1);
-  if (!existing) throw new CodedError("not_found", "This organization has no billing account yet");
-  return adapter.createPortal({ customerId: existing.id });
+  const customerId = await customerIdOf(db, orgId);
+  if (!customerId)
+    throw new CodedError("not_found", "This organization has no billing account yet");
+  return adapter.createPortal({ customerId });
 }
 
 /**
