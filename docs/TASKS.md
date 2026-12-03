@@ -6393,7 +6393,7 @@ Ref: supastarter (study): payments, storage, AI.
 - Done when: the six steps of the 0.G gate are logged for this phase, even if a decision
   is "nothing"; the card closes with
   `Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green`.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-12-03: gate steps. Method: I grepped `docs/TASKS.md` for `[must]`, `Review:
@@ -6527,6 +6527,17 @@ Ref: supastarter (study): payments, storage, AI.
     - Standards: no findings. The new STANDARDS line is a judgement call with cited cases,
       and the edited runtime line claims only what the logs show. The log's method
       paragraph says what was and was not read.
+  - 2026-12-03 (retry 1): fixed the review's findings by editing cards only, no code.
+    4.1b `[must]`: the check now accepts a `red` line added in the test commit or any later
+    commit in `origin/main..HEAD`, and the done criteria gain a fixture for "test commit,
+    later commit adds the line: passes". 4.1b `[minor]`: the word match is `\bred\b`, with a
+    fixture where only "required" or "covered" fails. 4.1c `[minor]`: dropped `resend` (the
+    adapter calls `fetch`), added `@ai-sdk/*`, and the card now logs a decision for `ai`
+    (imported in `chat.controller.ts`) and `better-auth`; if either stays unbanned the
+    STANDARDS line is reworded, not deleted. `scripts/verify.sh` passed after the edits (I
+    ran it; it covers no change to these card texts, so it proves only that nothing else
+    broke). Stubs: none. Wishes: none new.
+  - Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green.
 
 # Phase 4: The reference deploy
 
@@ -6574,15 +6585,20 @@ Ref: supastarter (study): payments, storage, AI.
 - Build: a check in `scripts/verify.sh` (a `scripts/check-red-runs.mjs` with fixtures under
   `scripts/fixtures/`, like the other checks). For each commit in `origin/main..HEAD`
   (`main` when there is no `origin/main`) whose diff adds an `it(`, `test(` or `test.each(`
-  line to a `*.test.ts`, `*.test.tsx` or `e2e/*.spec.mts` file, the same commit's diff of
-  `docs/TASKS.md` must add a line containing the word `red`; the failure names the commit
-  and the test file. It reads committed history only, because `/task` runs verify before it
-  writes the log; the first run that can see a missing line is the review's. It checks that
-  the line exists, not that it is true (a comment in the script says so): the 3.G retro
-  counted the line missing at close on seven Phase 3 cards.
+  line to a `*.test.ts`, `*.test.tsx` or `e2e/*.spec.mts` file, that commit's diff of
+  `docs/TASKS.md`, or the diff of any later commit in the same range, must add a line
+  containing the whole word `red` (match `\bred\b`, so "required" and "covered" do not
+  count); the failure names the commit and the test file. A later commit counts because
+  `/task` runs verify before it writes the log, so the first run that can see a missing
+  line is the review's, the review returns the card, and the retry commit adds the line;
+  requiring the same commit would leave verify red for the rest of the branch (3.G review
+  `[must]`). It reads committed history only. It checks that the line exists, not that it
+  is true (a comment in the script says so): the 3.G retro counted the line missing at
+  close on seven Phase 3 cards.
 - Done when: fixture tests: a commit that adds a test and no `red` line fails and is
-  named; the same commit with the line passes; a commit that adds no test passes; verify
-  passes on the repo.
+  named; the same commit with the line passes; a test commit with no line, followed by a
+  later commit that adds the line, passes; a line containing only "required" or "covered"
+  fails; a commit that adds no test passes; verify passes on the repo.
 - Status: todo
 - Retries: 0
 - Log:
@@ -6591,13 +6607,18 @@ Ref: supastarter (study): payments, storage, AI.
 - Read: docs/STANDARDS.md, `.oxlintrc.json`
 - Build: an oxlint `no-restricted-imports` override for `services/api/src/**` and
   `packages/ts/core/**`, test files included, banning `stripe`, `stripe/*`, `@aws-sdk/*`
-  and `resend` everywhere except `services/api/src/adapters/**`. Probe every form the repo
-  uses (extension, alias, relative path, `import type`) as the STANDARDS line on ban
-  probes asks. `better-auth` lives in `services/api/src/auth/`, not under `adapters/`:
-  decide by the same rule whether it is banned elsewhere, and log the decision. Move any
+  and `@ai-sdk/*` everywhere except `services/api/src/adapters/**` (`resend` is not an
+  installed package, the email adapter calls `fetch`, so it is not listed). Probe every
+  form the repo uses (extension, alias, relative path, `import type`) as the STANDARDS
+  line on ban probes asks. `better-auth` lives in `services/api/src/auth/`, not under
+  `adapters/`, and `ai` is imported in `features/chat/chat.controller.ts`: decide by the
+  same rule whether each is banned elsewhere, and log both decisions. If either stays
+  unbanned, keep the STANDARDS line reworded to name only the vendors the ban does not
+  list, instead of deleting it. Move any
   existing vendor import outside `adapters/` into its adapter and log it. When the ban is
   live, delete the STANDARDS line "Core and features never import a vendor's types or
-  SDK" (3.G: it is a mechanical rule; two Phase 3 `[must]`s, 3.1b and 3.4).
+  SDK" for the vendors it covers (3.G: it is a mechanical rule; two Phase 3 `[must]`s,
+  3.1b and 3.4).
 - Done when: lint fails on a probe import of each of the four names from a controller, a
   test under `features/` and a core file, and passes the same import in `adapters/`;
   verify passes on the repo.
