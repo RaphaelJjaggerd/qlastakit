@@ -5938,7 +5938,7 @@ Ref: supastarter (study): payments, storage, AI.
 - Done when: an API test with the fake AI adapter shows the endpoint refuses a request
   with no session and streams the fake's reply as SSE; runtime: a reply streams into the
   page.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-12-03: Built (mode `study`, nothing copied; supastarter's persisted chats and AI SDK 4
@@ -6015,6 +6015,55 @@ Ref: supastarter (study): payments, storage, AI.
       no persisted chats, so no client-overwritten history, and a message-count bound exists.
       The report's "cite the current docs" (`docs/references/supastarter.md:101-103`) is the
       first Spec `[must]`, not a separate finding.
+  - 2026-12-03 (retry): Fixed every `[must]` and both minors.
+    - Docs (fetched this session through the web-fetch agent, not the installed sources; the
+      streamText reference page came back truncated, so the two response-method signatures
+      come from the agent's summary of it, not verbatim text, and the Node pipe has no code
+      example on any fetched page):
+      https://ai-sdk.dev/docs/ai-sdk-core/testing (`MockLanguageModelV4` from `ai/test`,
+      chunks `text-start`/`text-delta`/`text-end`/`finish`, `finishReason` is
+      `{unified, raw}`, usage nested; the page's example has no `stream-start` chunk, ours
+      emits one, and the tests pass with it);
+      https://ai-sdk.dev/docs/reference/ai-sdk-core/stream-text (`streamText`,
+      `pipeUIMessageStreamToResponse(response, options?)`);
+      https://ai-sdk.dev/docs/reference/ai-sdk-ui/convert-to-model-messages (async,
+      `await convertToModelMessages(messages)`);
+      https://ai-sdk.dev/docs/reference/ai-sdk-core/validate-ui-messages
+      (`await validateUIMessages({ messages })`);
+      https://ai-sdk.dev/docs/reference/ai-sdk-ui/use-chat and
+      https://ai-sdk.dev/docs/ai-sdk-ui/transport (`useChat({ transport: new
+      DefaultChatTransport({ api }) })`, matches the page code);
+      https://ai-sdk.dev/providers/openai-compatible-providers (`createOpenAICompatible({
+      name, baseURL, apiKey })`). No call differed from the docs, so no code changed for
+      them.
+    - Controller: after the count check, `validateUIMessages({ messages })` runs and any
+      throw becomes 400 `validation_error`. New tests: a message with no parts, an unknown
+      role and a bare string each give 400 `validation_error`; more than 50 messages gives
+      400; the fake adapter is refused when `NODE_ENV=production` (and the
+      `openai-compatible` one boots).
+    - Red then green (vitest on `chat.api.test.ts`): before the validation, the three
+      malformed-body tests were red (500 instead of 400), green after. Then with four
+      temporary mutations (`@UseGuards` removed, the `messages.length > MAX_MESSAGES` check
+      removed, `messages.length === 0` replaced by `false`, the pipe replaced by `res.end()`,
+      the production fake branch in `env.ts` replaced by `false`) the run was red for: the
+      production-env test, "refuses a request with no session" (201), "streams the fake
+      model's reply as SSE" (201), and "refuses more than 50 messages" (201); restored from
+      copies, all of `chat.api.test.ts` green (9 of 9 after adding the 50-message test, whole
+      suite via verify). Finding: with the count check on `messages.length === 0` removed, the
+      "refuses an empty message list" test still passed, because `validateUIMessages` also
+      rejects an empty array; so that test does not isolate the count check and the 51-message
+      test is what proves the cap.
+    - Runtime run: the reviewer's Playwright probe (`.potato/tmp/chat-probe.spec.mts` with
+      `chat-probe.config.mts`, smoke config: production build, `vite preview`, fake adapter),
+      run by me with `pnpm exec playwright test -c .potato/tmp/chat-probe.config.mts`: 2 passed.
+      Signed out `/demo/chat` redirects to sign-in; signed in, "Hi there" sent, `/api/chat`
+      answered 200 `text/event-stream`, "Hello from the fake model." appeared in the assistant
+      row, a second message got a second reply, no console errors; the three malformed bodies
+      returned 400 `validation_error`. The probe stays out of the repo (gitignored); the real
+      OpenRouter reply is still the owner's sign-off.
+    - `scripts/verify.sh`: all passed.
+    - Stubs: none. Wishes: the probe promoted to a smoke step (still not added, outside this
+      card); a shared "production-valid env" fixture for the env tests (now four hand-built).
 
 ## 3.6 AI cap
 - Read: PRD §2.4

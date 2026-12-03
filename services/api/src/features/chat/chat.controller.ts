@@ -4,7 +4,13 @@
 import { Body, Controller, Inject, Post, Res, UseGuards } from "@nestjs/common";
 import { ApiExcludeController } from "@nestjs/swagger";
 import { CodedError } from "@qlastakit/core";
-import { convertToModelMessages, streamText, type LanguageModel, type UIMessage } from "ai";
+import {
+  convertToModelMessages,
+  streamText,
+  validateUIMessages,
+  type LanguageModel,
+  type UIMessage,
+} from "ai";
 import type { Response } from "express";
 import { AI_MODEL } from "../../adapters/ai/ai.module";
 import { SessionGuard } from "../../auth/session.guard";
@@ -22,9 +28,15 @@ export class ChatController {
     const messages = body?.messages;
     if (!Array.isArray(messages) || messages.length === 0 || messages.length > MAX_MESSAGES)
       throw new CodedError("validation_error", "Send between 1 and 50 messages");
+    let valid: UIMessage[];
+    try {
+      valid = await validateUIMessages({ messages });
+    } catch {
+      throw new CodedError("validation_error", "Messages are not valid chat messages");
+    }
     const result = streamText({
       model: this.model,
-      messages: await convertToModelMessages(messages),
+      messages: await convertToModelMessages(valid),
     });
     await result.pipeUIMessageStreamToResponse(res);
   }

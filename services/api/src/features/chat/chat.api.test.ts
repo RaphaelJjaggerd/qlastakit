@@ -33,6 +33,29 @@ describe("AI env", () => {
     expect(() => loadEnv(env)).toThrow(/(?=[\s\S]*AI_BASE_URL)(?=[\s\S]*AI_API_KEY)/);
     expect(loadEnv({ ...process.env, AI_ADAPTER: "fake" }).AI_ADAPTER).toBe("fake");
   });
+
+  it("refuses the fake adapter in production", () => {
+    const prod = {
+      ...process.env,
+      NODE_ENV: "production",
+      EMAIL_ADAPTER: "resend",
+      EMAIL_FROM: "a@b.c",
+      RESEND_API_KEY: "k",
+      PAYMENTS_ADAPTER: "stripe",
+      STRIPE_SECRET_KEY: "k",
+      STRIPE_PRICE_PRO_MONTHLY: "1",
+      STRIPE_PRICE_PRO_YEARLY: "2",
+      STRIPE_PRICE_ONE_TIME: "3",
+      STRIPE_WEBHOOK_SECRET: "w",
+      STORAGE_ADAPTER: "s3",
+      AI_BASE_URL: "http://localhost:1/v1",
+      AI_API_KEY: "k",
+    };
+    expect(() => loadEnv({ ...prod, AI_ADAPTER: "fake" })).toThrow(/AI_ADAPTER/);
+    expect(loadEnv({ ...prod, AI_ADAPTER: "openai-compatible" }).AI_ADAPTER).toBe(
+      "openai-compatible",
+    );
+  });
 });
 
 describe("POST /chat", () => {
@@ -60,5 +83,28 @@ describe("POST /chat", () => {
     const { cookie } = await signUpUser(app.baseUrl);
     const res = await post({ cookie }, JSON.stringify({ messages: [] }));
     expect(res.status).toBe(400);
+  });
+
+  it("refuses more than 50 messages", async () => {
+    const { cookie } = await signUpUser(app.baseUrl);
+    const messages = Array.from({ length: 51 }, (_, i) => ({
+      id: `m${i}`,
+      role: "user",
+      parts: [{ type: "text", text: "Hi" }],
+    }));
+    const res = await post({ cookie }, JSON.stringify({ messages }));
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("validation_error");
+  });
+
+  it.each([
+    ["a message with no parts", [{ role: "user" }]],
+    ["an unknown role", [{ id: "m", role: "robot", parts: [{ type: "text", text: "x" }] }]],
+    ["a bare string", ["str"]],
+  ])("refuses %s with validation_error", async (_name, messages) => {
+    const { cookie } = await signUpUser(app.baseUrl);
+    const res = await post({ cookie }, JSON.stringify({ messages }));
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("validation_error");
   });
 });
