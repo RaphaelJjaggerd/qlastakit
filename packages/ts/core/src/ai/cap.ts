@@ -1,7 +1,8 @@
 // The AI chat demo's per-user daily message cap (PRD 2.4). The day is the UTC date, so the
 // count resets at 00:00 UTC. One upsert counts and checks together: the row is only updated
 // while it is under the cap, so concurrent requests cannot overshoot it. `dailyCap` is at
-// least 1 (the env schema enforces it).
+// least 1 (the env schema enforces it). `setWhere` on `onConflictDoUpdate` is from the installed
+// drizzle-orm types and sources, not the docs.
 import { aiUsage, type Db } from "@qlastakit/db";
 import { sql } from "drizzle-orm";
 import { CodedError } from "../errors";

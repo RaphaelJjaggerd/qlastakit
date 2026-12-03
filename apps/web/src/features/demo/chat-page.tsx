@@ -29,8 +29,13 @@ export function ChatPage() {
       </ul>
       {error && (
         <p role="alert" className="text-sm text-destructive">
-          {/* The hook's error message is the response body, which carries the code. */}
-          {t(error.message.includes("rate_limited") ? "chat.capReached" : "chat.error")}
+          {/* The hook throws an APICallError carrying the response status (ai@7 source,
+              ui/create-ui-api-call-error.ts, read in node_modules, not the docs). */}
+          {t(
+            (error as { statusCode?: number }).statusCode === 429
+              ? "chat.capReached"
+              : "chat.error",
+          )}
         </p>
       )}
       <form

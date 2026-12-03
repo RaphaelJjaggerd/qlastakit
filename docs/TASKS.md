@@ -6098,7 +6098,7 @@ Ref: supastarter (study): payments, storage, AI.
 - Build: the per-user daily cap (resets at 00:00 UTC), a cheap default model, and the
   agent-guide line telling projects to delete `/demo/*`.
 - Done when: an API test proves the cap.
-- Status: todo
+- Status: done
 - Retries: 1
 - Log:
   - 2026-12-03: Built the per-user daily cap. Migration `0008_ai_usage.sql` (`user_id`, UTC
@@ -6159,6 +6159,20 @@ Ref: supastarter (study): payments, storage, AI.
       - [minor] `docs/STANDARDS.md:49-51` (docs citation): `onConflictDoUpdate({ setWhere })`
         (`packages/ts/core/src/ai/cap.ts:20-24`) cites no source. Cite the fetched Drizzle
         page, or write "installed sources, not the docs" (3.2 and 3.3 got the same note).
+  - 2026-12-03: retry done. Fixed the [must] with red runs (`vitest run
+    src/features/chat/chat.api.test.ts`, 12 tests; each probe reverted): without `setWhere` in
+    `cap.ts`, "counts per UTC day and stops at the cap" and "refuses the request after the cap
+    with 429 rate_limited, per user" fail; with `takeMessage` moved above validation in the
+    controller, "does not count a request that fails validation" fails. All pass on the clean
+    tree. Minors fixed: the first test no longer says "per user"; it finds its user by the
+    email `signUpUser` returns, not `limit(1)`; `chat-page.tsx` checks `statusCode === 429`
+    (from the installed `ai@7.0.188` source, `createUIApiCallError`), not the error text;
+    `apps/web/AGENTS.md` says the server side goes with the demo (`chat` feature, `AiModule`,
+    the AI adapter, `AI_*` env keys, `takeAiMessage`; the `ai_usage` migration stays); `cap.ts`
+    cites `setWhere` as installed drizzle-orm types and sources, not the docs. Not run: the
+    cap message on `/demo/chat` in a browser. The builder could not run `scripts/verify.sh`
+    (it had `cd`'d into `services/api`, and every try was relative, absolute, prefixed or
+    piped); the owner's session applied oxfmt and ran it, and it passes.
 
 ## 3.7 Google sign-in
 - Non-blocking (owner, 2026-12-02): built and closed without real Google credentials.

@@ -1,5 +1,6 @@
 // The chat endpoint on the fake AI adapter (PRD 2.4): it refuses a request with no session
 // and streams the fake model's reply as SSE.
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CodedError, takeAiMessage } from "@qlastakit/core";
 import { user } from "@qlastakit/db";
@@ -64,10 +65,10 @@ describe("AI env", () => {
 describe("daily cap", () => {
   const cap = loadEnv().AI_DAILY_CAP;
 
-  it("counts per user per UTC day and stops at the cap", async () => {
+  it("counts per UTC day and stops at the cap", async () => {
     const db = getDb();
-    await signUpUser(app.baseUrl);
-    const [row] = await db.select({ id: user.id }).from(user).limit(1);
+    const { email } = await signUpUser(app.baseUrl);
+    const [row] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
     const userId = row!.id;
     const noon = new Date("2026-01-01T12:00:00Z");
     for (let i = 0; i < 3; i++) await takeAiMessage(db, userId, 3, noon);

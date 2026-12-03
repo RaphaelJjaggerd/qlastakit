@@ -37,6 +37,10 @@ TanStack Start (React, file-based routing) + Tailwind v4.
 Everything under `src/routes/demo.*` (the AI chat, with its API in
 `services/api/src/features/chat` and its nav item) is a demo. A project deletes `/demo/*`
 (routes, `src/features/demo`, nav node, `chat.*` messages) before shipping its own product.
+The server side goes with it: delete `services/api/src/features/chat`, `AiModule` (and its
+import), the AI adapter, `AI_*` env keys, and `takeAiMessage` in `packages/ts/core/src/ai`.
+Keep the `ai_usage` table (migrations are never edited once applied); a later migration may
+drop it.
 
 ## Recipe: add a page (two steps)
 
