@@ -1,6 +1,28 @@
 {
   "openapi": "3.1.0",
   "paths": {
+    "/config": {
+      "get": {
+        "operationId": "getPublicConfig",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Public deploy settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConfig_Output"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "system"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "getHealth",
@@ -274,6 +296,18 @@
   ],
   "components": {
     "schemas": {
+      "PublicConfig_Output": {
+        "type": "object",
+        "properties": {
+          "googleSignIn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "googleSignIn"
+        ],
+        "additionalProperties": false
+      },
       "Health_Output": {
         "type": "object",
         "properties": {

@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createCheckout, createNote, createPortal, getBilling, getHealth, listNotes, type Options, saveAvatarUpload, saveOrgLogoUpload, signAvatarUpload, signOrgLogoUpload } from '../sdk.gen';
-import type { CreateCheckoutData, CreateCheckoutResponse, CreateNoteData, CreateNoteResponse, CreatePortalData, CreatePortalResponse, GetBillingData, GetBillingResponse, GetHealthData, GetHealthResponse, ListNotesData, ListNotesResponse, SaveAvatarUploadData, SaveAvatarUploadResponse, SaveOrgLogoUploadData, SaveOrgLogoUploadResponse, SignAvatarUploadData, SignAvatarUploadResponse, SignOrgLogoUploadData, SignOrgLogoUploadResponse } from '../types.gen';
+import { createCheckout, createNote, createPortal, getBilling, getHealth, getPublicConfig, listNotes, type Options, saveAvatarUpload, saveOrgLogoUpload, signAvatarUpload, signOrgLogoUpload } from '../sdk.gen';
+import type { CreateCheckoutData, CreateCheckoutResponse, CreateNoteData, CreateNoteResponse, CreatePortalData, CreatePortalResponse, GetBillingData, GetBillingResponse, GetHealthData, GetHealthResponse, GetPublicConfigData, GetPublicConfigResponse, ListNotesData, ListNotesResponse, SaveAvatarUploadData, SaveAvatarUploadResponse, SaveOrgLogoUploadData, SaveOrgLogoUploadResponse, SignAvatarUploadData, SignAvatarUploadResponse, SignOrgLogoUploadData, SignOrgLogoUploadResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -38,6 +38,21 @@ const createQueryKey = <TOptions extends Options>(id: string, options?: TOptions
     }
     return [params];
 };
+
+export const getPublicConfigQueryKey = (options?: Options<GetPublicConfigData>) => createQueryKey('getPublicConfig', options);
+
+export const getPublicConfigOptions = (options?: Options<GetPublicConfigData>) => queryOptions<GetPublicConfigResponse, DefaultError, GetPublicConfigResponse, ReturnType<typeof getPublicConfigQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getPublicConfig({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getPublicConfigQueryKey(options)
+});
 
 export const getHealthQueryKey = (options?: Options<GetHealthData>) => createQueryKey('getHealth', options);
 

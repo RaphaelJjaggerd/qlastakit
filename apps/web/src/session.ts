@@ -22,6 +22,12 @@ export interface SessionSource {
   signOut(): Promise<void>;
   /** Resolve to Better Auth's error code on failure (`""` when it sent none), null on success. */
   signIn(email: string, password: string, callbackURL?: string): Promise<string | null>;
+  /**
+   * Sends the browser to Google. It comes back to `callbackURL`, or to `errorCallbackURL` with
+   * `?error=<code>` (`account_not_linked` for an unverified password account). Resolves to an
+   * error code only when the redirect could not start, null otherwise.
+   */
+  signInWithGoogle(callbackURL: string, errorCallbackURL: string): Promise<string | null>;
   signUp(
     name: string,
     email: string,
@@ -126,6 +132,14 @@ export function createAuthSession(client: WebAuthClient): SessionSource {
     signIn: async (email, password, callbackURL = appConfig.emailVerifiedPath) => {
       // The callback is for the fresh link an unverified attempt sends.
       const { error } = await client.signIn.email({ email, password, callbackURL });
+      return error ? (error.code ?? "") : null;
+    },
+    signInWithGoogle: async (callbackURL, errorCallbackURL) => {
+      const { error } = await client.signIn.social({
+        provider: "google",
+        callbackURL,
+        errorCallbackURL,
+      });
       return error ? (error.code ?? "") : null;
     },
     signUp: async (name, email, password, callbackURL = appConfig.emailVerifiedPath) => {

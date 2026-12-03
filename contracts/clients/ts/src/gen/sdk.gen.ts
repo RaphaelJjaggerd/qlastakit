@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateCheckoutData, CreateCheckoutResponses, CreateNoteData, CreateNoteResponses, CreatePortalData, CreatePortalResponses, GetBillingData, GetBillingResponses, GetHealthData, GetHealthResponses, ListNotesData, ListNotesResponses, SaveAvatarUploadData, SaveAvatarUploadResponses, SaveOrgLogoUploadData, SaveOrgLogoUploadResponses, SignAvatarUploadData, SignAvatarUploadResponses, SignOrgLogoUploadData, SignOrgLogoUploadResponses } from './types.gen';
+import type { CreateCheckoutData, CreateCheckoutResponses, CreateNoteData, CreateNoteResponses, CreatePortalData, CreatePortalResponses, GetBillingData, GetBillingResponses, GetHealthData, GetHealthResponses, GetPublicConfigData, GetPublicConfigResponses, ListNotesData, ListNotesResponses, SaveAvatarUploadData, SaveAvatarUploadResponses, SaveOrgLogoUploadData, SaveOrgLogoUploadResponses, SignAvatarUploadData, SignAvatarUploadResponses, SignOrgLogoUploadData, SignOrgLogoUploadResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -17,6 +17,8 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+export const getPublicConfig = <ThrowOnError extends boolean = false>(options?: Options<GetPublicConfigData, ThrowOnError>): RequestResult<GetPublicConfigResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetPublicConfigResponses, unknown, ThrowOnError>({ url: '/config', ...options });
 
 export const getHealth = <ThrowOnError extends boolean = false>(options?: Options<GetHealthData, ThrowOnError>): RequestResult<GetHealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetHealthResponses, unknown, ThrowOnError>({ url: '/health', ...options });
 

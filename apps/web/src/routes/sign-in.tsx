@@ -33,7 +33,9 @@ export const Route = createFileRoute("/sign-in")({
 function SignIn() {
   const { verified, reset, error, invite, email } = Route.useSearch();
   const notice = error
-    ? "linkInvalid"
+    ? error === "account_not_linked"
+      ? "accountNotLinked"
+      : "linkInvalid"
     : verified
       ? "verified"
       : reset

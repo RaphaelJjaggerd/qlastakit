@@ -79,6 +79,9 @@ const schema = z.object({
   AI_MODEL: z.string().min(1).default("openai/gpt-4o-mini"),
   // Messages one user may send a day (resets at 00:00 UTC).
   AI_DAILY_CAP: z.coerce.number().int().min(1).default(20),
+  // Google sign-in (PRD 2.3) is on only when both are set (checked below). Empty counts as unset.
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
 });
 
 // Cross-field rules: a provider's keys only when it is selected, and no stand-in adapter
@@ -141,6 +144,17 @@ const checked = schema
             code: "custom",
             path: [key],
             message: `required when AI_ADAPTER=openai-compatible`,
+          });
+      }
+    }
+    // One without the other is a typo, not a choice: refuse rather than quietly leave it off.
+    if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
+      for (const key of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"] as const) {
+        if (!env[key])
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: "required when the other Google variable is set (or unset both)",
           });
       }
     }

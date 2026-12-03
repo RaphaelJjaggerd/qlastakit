@@ -6208,9 +6208,36 @@ Ref: supastarter (study): payments, storage, AI.
   `account_not_linked`.
 - Done when: the builder's checks pass and the card closes awaiting the owner.
 - Sign-off (owner, after close): Google sign-in works locally.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-12-03: Built Google sign-in on fakes; awaiting the owner's sign-off above. Env
+    `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (both in `.env.example`, empty). `auth.ts`
+    adds `socialProviders.google` only when both are set (`isGoogleOn`) and sets
+    `account.accountLinking.enabled: true`; `requireLocalEmailVerified` is untouched, so
+    Better Auth's default holds (read in the installed 1.7.28 `oauth2/link-account.mjs`: a
+    verified password account links, an unverified one returns `account not linked`). New
+    public `GET /api/config` (`features/config`, operationId `getPublicConfig`) returns
+    `{ googleSignIn }` so the web app knows whether to show the button; contract regenerated.
+    Web: `SessionSource.signInWithGoogle` (Better Auth `signIn.social`, error callback
+    `/sign-in`), a "Continue with Google" button on sign-in and sign-up shown only when the
+    config says on (a failed lookup hides it), and the `account_not_linked` notice on
+    `/sign-in` (verify the address or reset the password first).
+  - Tests, red then green: `src/auth/google.api.test.ts` (API): config off/on, the social
+    sign-in returns a Google URL with our client id and callback only when on, and boot is
+    refused with only one variable. Red: with `isGoogleOn` forced false the "on" test failed;
+    green after revert. Web `auth-form.test.tsx`: the notice, button shown only when on, click
+    posts provider google with `errorCallbackURL: /sign-in`. Red: with the mapping to the new
+    notice broken and the gating forced true, the notice and button-gating tests failed; green
+    after revert. The click test has no red run of its own. `scripts/verify.sh` passed.
+  - Decisions taken: one Google variable without the other refuses boot (a typo, not a
+    choice); the web learns the flag from a new public `/api/config` rather than a build-time
+    var; the button appears on sign-up too.
+  - Not done: nothing here talks to Google. The OAuth callback, the linking of a verified
+    password account and the `account_not_linked` redirect with a real Google response were
+    not run, and I did not open the page in a browser. The "off" API test's provider refusal
+    only asserts a status of 400 or more. Stubs: none. Wishes: a fake OAuth provider for
+    API tests so linking is provable without Google; a Playwright step for the sign-in page.
 
 ## 3.G Phase 3 gate
 - Read: PRD §8, docs/STANDARDS.md, scripts/verify.sh

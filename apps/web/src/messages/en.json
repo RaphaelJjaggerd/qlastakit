@@ -103,6 +103,8 @@
   "auth.checkEmail.body": "We sent a link to confirm your address. Open it, then sign in.",
   "auth.notice.verified": "Your email address is confirmed. You can sign in now.",
   "auth.notice.linkInvalid": "That link is invalid or has expired. Sign in to get a new one.",
+  "auth.notice.accountNotLinked": "An account with that email already exists but is not confirmed. Confirm the address from the email we sent, or reset the password, then try Google again.",
+  "auth.google.button": "Continue with Google",
   "auth.notice.passwordReset": "Your password is changed. Sign in with the new one.",
   "auth.forgot.link": "Forgot your password?",
   "auth.forgot.title": "Reset your password",

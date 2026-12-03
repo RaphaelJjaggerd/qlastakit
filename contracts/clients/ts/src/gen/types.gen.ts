@@ -4,6 +4,10 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}/api` | (string & {});
 };
 
+export type PublicConfigOutput = {
+    googleSignIn: boolean;
+};
+
 export type HealthOutput = {
     ok: boolean;
 };
@@ -70,6 +74,22 @@ export type SignUploadResultOutput = {
 export type SaveUploadResultOutput = {
     url: string;
 };
+
+export type GetPublicConfigData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/config';
+};
+
+export type GetPublicConfigResponses = {
+    /**
+     * Public deploy settings
+     */
+    200: PublicConfigOutput;
+};
+
+export type GetPublicConfigResponse = GetPublicConfigResponses[keyof GetPublicConfigResponses];
 
 export type GetHealthData = {
     body?: never;

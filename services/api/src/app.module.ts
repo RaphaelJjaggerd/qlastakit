@@ -12,6 +12,7 @@ import type { Env } from "./env";
 import { ErrorsFilter } from "./errors.filter";
 import { BillingModule } from "./features/billing/billing.module";
 import { ChatModule } from "./features/chat/chat.module";
+import { ConfigModule } from "./features/config/config.module";
 import { HealthModule } from "./features/health/health.module";
 import { NotesModule } from "./features/notes/notes.module";
 import { UploadsModule } from "./features/uploads/uploads.module";
@@ -32,6 +33,7 @@ export class AppModule {
       module: AppModule,
       imports: [
         AuthModule.forRoot(env),
+        ConfigModule.forRoot(env),
         JobsModule.forRoot(env),
         EmailModule.forRoot(env),
         PaymentsModule.forRoot(env),

@@ -18,6 +18,10 @@ import { ensurePersonalOrg, personalOrgForSession } from "./personal-org";
 // The sign-in screen shows the outcome from the query it adds.
 export const VERIFIED_CALLBACK = "/sign-in?verified=1";
 
+// Google sign-in needs both keys; the env check refuses one without the other.
+export const isGoogleOn = (env: Pick<Env, "GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET">) =>
+  Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+
 export function createAuth(
   env: Env,
   deps: { sendEmail: SendEmail; log: (message: string) => void; warn: (message: string) => void },
@@ -65,6 +69,18 @@ export function createAuth(
         ).catch((e: unknown) => deps.log(`could not queue reset email: ${String(e)}`));
       },
     },
+    // Google sign-in (PRD 2.3): on only with both keys set. Linking onto an existing user is
+    // Better Auth's default and is left alone: it links only when the password account's
+    // address is verified, otherwise the callback redirects with `error=account_not_linked`.
+    // `requireLocalEmailVerified` is never set to false. Behaviour read from the installed
+    // better-auth 1.7.28 `oauth2/link-account.mjs`, not from the docs; the callback itself
+    // has not been run against Google.
+    ...(isGoogleOn(env) && {
+      socialProviders: {
+        google: { clientId: env.GOOGLE_CLIENT_ID!, clientSecret: env.GOOGLE_CLIENT_SECRET! },
+      },
+    }),
+    account: { accountLinking: { enabled: true } },
     // The limiter covers every auth route (default 100 per 60 s, plus the stricter built-in
     // rules: 3 per 10 s on /sign-in*, /sign-up*, /change-password* and /change-email*; 3 per
     // 60 s on /request-password-reset, /send-verification-email, /forget-password* and the
