@@ -5897,6 +5897,31 @@ Ref: supastarter (study): payments, storage, AI.
     skip avoided (core takes the org from the session, owner or admin only). The builder could
     not run `scripts/verify.sh` (every try was prefixed or piped, so none matched the allow
     rule); the owner's session ran it, applied oxfmt to the two changed files, and it passes.
+  - Review: approved 2026-12-03 (retry 1). The checker ran `scripts/verify.sh` itself (plain
+    `bash scripts/verify.sh`): it passes (typecheck, lint, every check, tests, contract up to
+    date). No runtime criterion; the browser and real-Stripe runs stay the owner's sign-off.
+    The checker's own red run (one probe, reverted, tree clean): the fake `createPortal`
+    returned `/settings/billing?fake_checkout=pro_monthly`, and "gives an owner and an admin a
+    portal url once the org has a customer" failed (`Received:
+    "http://localhost:3000/settings/billing?fake_checkout=pro_monthly"`); 21 others stayed
+    green.
+    Spec: the done criterion is still met; the retry changed no behaviour. `customerIdOf`
+    keeps the same query, `customerFor` and `createPortal` keep their branches. The log now
+    says "Ref: supastarter (study)" and names the defect avoided.
+    Standards: the earlier [must] is fixed. The portal test asserts `fake_portal=1`, which a
+    checkout URL cannot match, and the log names a red run for each new test. The library-call
+    minor is fixed (the adapter comment says installed types, not the docs). The duplicated
+    lookup is extracted.
+    - [minor] `packages/ts/core/src/payments/service.ts:73-75`: the comment about first-checkout
+      creation and ON CONFLICT now sits above `customerIdOf`, a plain lookup. It describes
+      `customerFor` (`:85`). Move it down one function (STANDARDS: a comment claims only what the
+      code does).
+    - [minor] `service.ts:101-103`: `row` now holds a customer id string, not a row. Possible
+      mysterious name: `customerId` (shadowed above) or `stored`.
+    - [minor] The page minors from the first return stay open and are logged as left for the
+      owner's browser sign-off: page-wide error and no `already_subscribed` message,
+      `checkout` from `window.location.search`, hard-coded `"en"` and raw Stripe status, and
+      `CheckoutResult` for the portal. The sign-off should cover them.
 
 ## 3.5 AI chat demo
 - Non-blocking (owner, 2026-12-02): built and closed on the `fake` AI adapter (the runtime
