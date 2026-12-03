@@ -1,7 +1,10 @@
 // The chat endpoint on the fake AI adapter (PRD 2.4): it refuses a request with no session
 // and streams the fake model's reply as SSE.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { CodedError, takeAiMessage } from "@qlastakit/core";
+import { user } from "@qlastakit/db";
 import { FAKE_AI_REPLY } from "../../adapters/ai/adapter";
+import { getDb } from "../../db";
 import { loadEnv } from "../../env";
 import { signUpUser } from "../../../test/auth";
 import { startApp } from "../../../test/harness";
@@ -55,6 +58,46 @@ describe("AI env", () => {
     expect(loadEnv({ ...prod, AI_ADAPTER: "openai-compatible" }).AI_ADAPTER).toBe(
       "openai-compatible",
     );
+  });
+});
+
+describe("daily cap", () => {
+  const cap = loadEnv().AI_DAILY_CAP;
+
+  it("counts per user per UTC day and stops at the cap", async () => {
+    const db = getDb();
+    await signUpUser(app.baseUrl);
+    const [row] = await db.select({ id: user.id }).from(user).limit(1);
+    const userId = row!.id;
+    const noon = new Date("2026-01-01T12:00:00Z");
+    for (let i = 0; i < 3; i++) await takeAiMessage(db, userId, 3, noon);
+    const over = await takeAiMessage(db, userId, 3, noon).catch((e: unknown) => e);
+    expect((over as CodedError).code).toBe("rate_limited");
+    // Just before midnight UTC is still the same day; just after it is a fresh day.
+    const late = new Date("2026-01-01T23:59:59Z");
+    expect(
+      ((await takeAiMessage(db, userId, 3, late).catch((e: unknown) => e)) as CodedError).code,
+    ).toBe("rate_limited");
+    await takeAiMessage(db, userId, 3, new Date("2026-01-02T00:00:00Z"));
+  });
+
+  it("refuses the request after the cap with 429 rate_limited, per user", async () => {
+    const a = await signUpUser(app.baseUrl);
+    const b = await signUpUser(app.baseUrl);
+    for (let i = 0; i < cap; i++)
+      expect((await (await post({ cookie: a.cookie })).text()).length).toBeGreaterThan(0);
+    const res = await post({ cookie: a.cookie });
+    expect(res.status).toBe(429);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("rate_limited");
+    expect((await post({ cookie: b.cookie })).status).toBe(200);
+  });
+
+  it("does not count a request that fails validation", async () => {
+    const { cookie } = await signUpUser(app.baseUrl);
+    for (let i = 0; i < cap + 1; i++) {
+      expect((await post({ cookie }, JSON.stringify({ messages: [] }))).status).toBe(400);
+    }
+    expect((await post({ cookie })).status).toBe(200);
   });
 });
 

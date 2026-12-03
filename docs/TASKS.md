@@ -6098,9 +6098,31 @@ Ref: supastarter (study): payments, storage, AI.
 - Build: the per-user daily cap (resets at 00:00 UTC), a cheap default model, and the
   agent-guide line telling projects to delete `/demo/*`.
 - Done when: an API test proves the cap.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-12-03: Built the per-user daily cap. Migration `0008_ai_usage.sql` (`user_id`, UTC
+    `day`, `count`, primary key on both) mirrored in `schema.ts`. Core `ai/cap.ts`
+    `takeAiMessage(db, userId, cap, now)`: one upsert whose update only runs while `count <
+    cap`, so concurrent requests cannot pass the cap; no row returned throws `rate_limited`
+    (mapped to 429 in the errors filter). Env `AI_DAILY_CAP` (int, at least 1, default 20) in
+    `.env.example`. API: `AiModule` provides the cap, `chat.providers.ts` binds db and cap
+    (the lint rule bars the controller from the db), the controller counts one message after
+    validation, so a malformed request costs nothing. Web: the chat page shows
+    `chat.capReached` when the error carries `rate_limited`. `apps/web/AGENTS.md` gained the
+    "Demo pages" line telling projects to delete `/demo/*`. `scripts/check-org-id.mjs`
+    exempts `ai_usage` (per user, like `auth_email_send`). Model default was already the
+    cheap `openai/gpt-4o-mini` from 3.5. Tests (`chat.api.test.ts`): cap stops at N and
+    resets at 00:00 UTC (tested with injected `now` on the core function, 23:59:59 still
+    capped, 00:00:00 fresh); over the cap the endpoint returns 429 `rate_limited` and another
+    user is unaffected; a request failing validation is not counted. `scripts/verify.sh`
+    passed.
+  - Decisions taken: default cap 20 a day; the cap counts requests, not tokens; old
+    `ai_usage` rows are not cleaned up; the web cap message detects the code by substring of
+    the hook's error text.
+  - Not done: I did not open the page in a browser, so the cap message on screen is not
+    observed by me. Stubs: none. Wishes: a Playwright smoke step for `/demo/chat`; a
+    shared helper for production-valid env fixtures.
 
 ## 3.7 Google sign-in
 - Non-blocking (owner, 2026-12-02): built and closed without real Google credentials.

@@ -27,6 +27,8 @@ const EXEMPT = new Set([
   "rate_limit",
   // Auth email caps (PRD 2.3): counters keyed by address and IP, not product data.
   "auth_email_send",
+  // AI chat daily cap (PRD 2.4): a counter per user and day, not org data.
+  "ai_usage",
 ]);
 
 const ident = String.raw`"?([A-Za-z_][\w]*)"?`;

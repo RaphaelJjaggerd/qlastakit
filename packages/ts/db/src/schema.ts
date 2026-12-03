@@ -3,9 +3,11 @@
 import {
   bigint,
   boolean,
+  date,
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -179,6 +181,19 @@ export const purchases = pgTable(
     updatedAt: timestamp("updated_at", stamp).notNull().defaultNow(),
   },
   (t) => [index("purchases_organization_id_idx").on(t.organizationId)],
+);
+
+// The AI chat demo's per-user daily message count (0008). `day` is the UTC date.
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    count: integer("count").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );
 
 export const verification = pgTable("verification", {

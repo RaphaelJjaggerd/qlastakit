@@ -29,7 +29,8 @@ export function ChatPage() {
       </ul>
       {error && (
         <p role="alert" className="text-sm text-destructive">
-          {t("chat.error")}
+          {/* The hook's error message is the response body, which carries the code. */}
+          {t(error.message.includes("rate_limited") ? "chat.capReached" : "chat.error")}
         </p>
       )}
       <form

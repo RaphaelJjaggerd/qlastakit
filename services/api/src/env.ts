@@ -77,6 +77,8 @@ const schema = z.object({
   AI_BASE_URL: z.url().optional(),
   AI_API_KEY: z.string().optional(),
   AI_MODEL: z.string().min(1).default("openai/gpt-4o-mini"),
+  // Messages one user may send a day (resets at 00:00 UTC).
+  AI_DAILY_CAP: z.coerce.number().int().min(1).default(20),
 });
 
 // Cross-field rules: a provider's keys only when it is selected, and no stand-in adapter
