@@ -53,7 +53,13 @@ Two rules decide what goes in this file:
   AI SDK) needs the fetched page, with its URL in the log, or it is `blocked` until the
   owner amends the PRD.
 - A card whose done criterion is a runtime run is not closed `done` unless the log names
-  that run and its result; otherwise it is `blocked` (2.8a, 2.8b, 2.6b).
+  that run and its result; otherwise it is `blocked` (2.8a, 2.8b, 2.6b, and again 3.0b and
+  3.5 after this line existed).
+- A test's input is a value the real system produces: a web test opens only a URL or body
+  an API test asserts exactly, and a fixture the code reads (an error code, a header, an
+  event) is copied from the installed source or a captured response, never guessed
+  (1.6's title test, 3.1a's `evil.test`, 3.7's `invalid_token` where Better Auth sends
+  `INVALID_TOKEN`).
 
 ## Smell baseline
 

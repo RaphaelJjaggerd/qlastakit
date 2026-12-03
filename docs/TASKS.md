@@ -6393,9 +6393,108 @@ Ref: supastarter (study): payments, storage, AI.
 - Done when: the six steps of the 0.G gate are logged for this phase, even if a decision
   is "nothing"; the card closes with
   `Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green`.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-12-03: gate steps. Method: I grepped `docs/TASKS.md` for `[must]`, `Review:
+    returned`, `blocked` and `Wish` over the Phase 3 range (`:4997-6390`) and read the cited
+    blocks myself (3.0b, 3.1a, 3.1b, 3.2, 3.4, 3.5, 3.6, 3.7 in full for their `[must]`s). I
+    did not re-read 3.0, 3.0a, 3.0c, 3.3 beyond their wish and review lines, and I did not
+    read session transcripts. Line numbers are `docs/TASKS.md` before this entry.
+    1. Wishes (each `Wish` line, `:5015, :5065, :5105, :5168, :5260, :5343, :5412, :5506,
+       :5579, :5682, :5828, :5964, :6065, :6124, :6239, :6294, :6362`): a two-session helper
+       in the smoke harness (3.0b, became 3.0c, done); a shared "join org with a role" test
+       helper (3.1a); an event-order guard for Stripe webhooks, a stale `updated` after
+       `deleted` reviving a row, plus a safe re-queue after retries (3.1b); running
+       `scripts/verify.sh` unattended from `/task` (3.4); a Playwright smoke step for
+       `/demo/chat` (3.5, 3.5 retry, 3.6); a shared production-valid env fixture (3.5, 3.6,
+       "four hand-built"); a fake OAuth provider so Google linking is provable (3.7); a check
+       that fails a card log with no red run per new test (3.7, "fourth card in a row", and
+       asked of this gate by the reviews at `:5470`, `:5539`, `:5726`, `:5862`, `:6158`,
+       `:6258`).
+    2. Parked list (PRD §8): no wish matches a trigger. "Saved AI chats" is not triggered (the
+       chat has no history by design). Image resizing and private reads: the 3.4 replay note
+       (a signed PUT can be replayed for 60 s with a body of any size, `:5727-5730`) is a hole
+       in the shipped upload, not a parked item; PRD 2.4 accepts the read-after-upload
+       design, so it stays the owner's call (sign the exact `content-length` if wanted).
+       Gaps in what Phase 3 shipped become cards in Phase 4: the red-run check (4.1b) and the
+       vendor-import ban (4.1c). The chat smoke step goes onto 4.1 as an "Also" line, not a
+       card. Not carded: the event-order guard (trigger: a project takes live Stripe
+       payments; the reference deploy is test mode only and the PRD has no card for it);
+       the join-org and env-fixture test helpers (tests only; the first card that adds a
+       fifth copy makes it a card); a fake OAuth provider (large, Google sign-in is the
+       owner's sign-off); unattended verify from `/task` (the shell-permission class, owner
+       allowlist, as at 0.G and 2.G).
+    3. Retro. 9 `Review: returned` lines (3.0b `:5107`, 3.1a `:5262`, 3.1b `:5415`, 3.4
+       `:5684`, 3.2 `:5829`, 3.5 `:5966`, 3.6 `:6126`, 3.7 `:6241` and `:6296`), counted from
+       the log lines, not `Retries:`. Blocked reasons: 3.0 waiting for the Phase 2 gate on
+       `origin/main` (`:5005`), 3.1a waiting for permission to add the `stripe` package
+       (`:5225`, unblocked by the owner), 3.2 waiting for Stripe test keys (`:5808`,
+       unblocked into non-blocking mode); expected precondition waits, nothing.
+       All 19 `[must]` lines in the phase, each with its decision:
+       - 3.0b `:5111` (runtime criterion not run, card closed `done`): judgement, STANDARDS
+         "runtime criterion" line; it broke again after the line was written (3.0b, 3.5), so
+         the line now says so. The `/task` step 8 edit is the owner's (agent edits under
+         `.claude/` are denied); no mechanical form, because the log is prose the author
+         writes (the 2.G reasoning).
+       - 3.0b `:5119` (tests cover the handler factory, not the router wiring or the
+         session parse; the red shown was an import failure): judgement; the red-first line
+         covers it. Nothing new.
+       - 3.1a `:5271` (`GET /billing` open to every member against PRD §2.3): one-off, fixed
+         in the retry. Nothing.
+       - 3.1a `:5293` (a test named for a validation error that asserts 201, and an assertion
+         that cannot go red on the fake adapter), 3.1b `:5450` (a "records nothing" test that
+         the same event would pass), 3.7 `:6301` and `:6315` (a verification code guessed in
+         lower case where Better Auth sends upper case, and a web test opening a URL the API
+         never produces): judgement. Test-name and path-it-claims lines exist (`:20-24`,
+         `:33-35`) and these still broke five times, so one line added now: a test's input is
+         a value the real system produces (STANDARDS, with 1.6, 3.1a, 3.7 as cases).
+       - 3.1a `:5304`, 3.5 `:6007`, 3.6 `:6152`, 3.7 `:6249` (no red run named for new
+         tests; the same gap as a `[minor]` on 3.1b `:5465`, 3.4 `:5723` and inside 3.2's
+         `[must]` `:5852`, so seven cards): mechanical, and the line "names both runs" has
+         existed since 2.G and did not stop it. Card 4.1b (a check that a commit adding a test
+         adds a `red` line to the card log). It checks presence, not truth, and says so; the
+         2.G objection (the author writes both) applies to truth, while this gap was an
+         omission, which a presence check does catch.
+       - 3.1b `:5460` and 3.4 `:5710` (a vendor SDK imported outside its adapter, the
+         STANDARDS line "Core and features never import a vendor's types or SDK"): mechanical,
+         a banned import sitting in STANDARDS. Card 4.1c (lint ban; it deletes the line).
+       - 3.1b `:5426` (delayed Stripe payment events not handled; the card said to confirm in
+         current docs and the checkout page was not fetched), 3.5 `:5976` (the AI SDK pages
+         cited nowhere, the card PRD §3.5 names): docs citation, STANDARDS `:49-54`. Counted:
+         2.4a, 2.4c, 2.6a, 2.6b, 3.1b, 3.2, 3.3, 3.5 and a minor on 3.6. The mechanical form
+         (a docs URL in the card log) is rejected again for the 2.G reason, a log line the
+         author writes proves nothing about the code; the 3.5 retry fetched the pages and
+         cited seven URLs, so the sharpened line worked once it was applied. Nothing new; the
+         owner may overrule with a check.
+       - 3.1b `:5439` (a subscription's plan read from metadata, which the portal does not
+         change): a library behaviour found at review, fixed. Nothing.
+       - 3.4 `:5693` (the upload control 404s on the default fake adapter while the log says
+         "Stubs: none"): fixed in the retry (the fake serves the PUT); the claims line
+         `:20-22` covers it. Nothing new.
+       - 3.5 `:5989` (card closed `done` with the runtime criterion "not observed by me"): see
+         3.0b `:5111`.
+       - 3.2 `:5852`: see the test-input and red-run decisions above.
+       AGENTS.md: nothing to delete, and I saw no file sessions repeatedly searched for (I
+       did not read transcripts); no navigation pointer.
+    4. Limits: 4.1b and 4.1c are tooling for classes that cost retries on seven and two cards
+       and need no owner step. Phase 4 now has 10 cards plus the gate (4.1, 4.1a, 4.1b, 4.1c,
+       4.2 to 4.7), within "about 10". Line counts, 1.G's method (`git diff --shortstat
+       4b825dc642cb6eb9a060e54bf8d69288fbee4904 HEAD -- <paths>`, the same path lists and
+       excludes): tooling = 2148 (1859 at 2.G; the env-example check, the Phase 3 specs,
+       the API test harness), product = 8914 (6612 at 2.G; payments, billing, webhooks,
+       uploads, chat, Google). Tooling is under product, at about 24 percent (28 at 2.G).
+    5. Scope: no Phase 3 card added an idea-app or product feature. Payments, uploads and the
+       AI chat are PRD kit modules, `/demo/*` is the deletable demo, and the settings pages are
+       kit infrastructure.
+    6. Decisions: the above, including "nothing" for AGENTS.md and the parked list.
+  - Open for the owner, not blocking Phase 4: the 3.7 sign-off (Google sign-in works
+    locally), a real Stripe test-mode checkout and portal run against real keys (3.1a,
+    3.1b and 3.2 were proved on the fake adapter), the real OpenRouter reply (3.5), the 3.4
+    replay-size call, and the carried 2.G items: the `/task` step 6 and step 8 edits (show
+    each new test red; a runtime criterion is not `done` unless the run is named, now
+    backed by 4.1b for the first) and the PRD §2.3 and §7 0.7 amendments.
+  - Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green.
 
 # Phase 4: The reference deploy
 
@@ -6415,6 +6514,10 @@ Ref: supastarter (study): payments, storage, AI.
   Also (0.G): prove the web container's production branch of the server-side base URL
   (`apps/web/src/router.tsx` throws when `API_INTERNAL_URL` is unset outside dev): start
   the web container without it and see the failure, then with it and see the page load.
+  Also (3.G, from 3.5 and 3.6): promote the 3.5 chat probe (signed out `/demo/chat`
+  redirects to sign-in; signed in, a message gets the fake model's reply and a second
+  message a second reply; no console errors) to a smoke step that runs only when the AI
+  adapter is `fake`, so the local and container runs cover it.
 - Done when: runtime: the smoke test passes against the containers through the proxy.
 - Status: todo
 - Retries: 0
@@ -6430,6 +6533,42 @@ Ref: supastarter (study): payments, storage, AI.
   run sets all three.
 - Done when: boot tests: the production start refuses with each of the three unset and
   names it, and boots with all three set.
+- Status: todo
+- Retries: 0
+- Log:
+
+## 4.1b Red-run check
+- Read: docs/STANDARDS.md, scripts/verify.sh
+- Build: a check in `scripts/verify.sh` (a `scripts/check-red-runs.mjs` with fixtures under
+  `scripts/fixtures/`, like the other checks). For each commit in `origin/main..HEAD`
+  (`main` when there is no `origin/main`) whose diff adds an `it(`, `test(` or `test.each(`
+  line to a `*.test.ts`, `*.test.tsx` or `e2e/*.spec.mts` file, the same commit's diff of
+  `docs/TASKS.md` must add a line containing the word `red`; the failure names the commit
+  and the test file. It reads committed history only, because `/task` runs verify before it
+  writes the log; the first run that can see a missing line is the review's. It checks that
+  the line exists, not that it is true (a comment in the script says so): the 3.G retro
+  counted the line missing at close on seven Phase 3 cards.
+- Done when: fixture tests: a commit that adds a test and no `red` line fails and is
+  named; the same commit with the line passes; a commit that adds no test passes; verify
+  passes on the repo.
+- Status: todo
+- Retries: 0
+- Log:
+
+## 4.1c Vendor imports banned by lint
+- Read: docs/STANDARDS.md, `.oxlintrc.json`
+- Build: an oxlint `no-restricted-imports` override for `services/api/src/**` and
+  `packages/ts/core/**`, test files included, banning `stripe`, `stripe/*`, `@aws-sdk/*`
+  and `resend` everywhere except `services/api/src/adapters/**`. Probe every form the repo
+  uses (extension, alias, relative path, `import type`) as the STANDARDS line on ban
+  probes asks. `better-auth` lives in `services/api/src/auth/`, not under `adapters/`:
+  decide by the same rule whether it is banned elsewhere, and log the decision. Move any
+  existing vendor import outside `adapters/` into its adapter and log it. When the ban is
+  live, delete the STANDARDS line "Core and features never import a vendor's types or
+  SDK" (3.G: it is a mechanical rule; two Phase 3 `[must]`s, 3.1b and 3.4).
+- Done when: lint fails on a probe import of each of the four names from a controller, a
+  test under `features/` and a core file, and passes the same import in `adapters/`;
+  verify passes on the repo.
 - Status: todo
 - Retries: 0
 - Log:
