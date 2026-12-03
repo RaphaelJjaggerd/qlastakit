@@ -1,5 +1,6 @@
 import {
   IconBuilding,
+  IconMessageChatbot,
   IconCreditCard,
   IconLayoutDashboard,
   IconLock,
@@ -18,6 +19,7 @@ export const navigationIconMap = {
   billing: IconCreditCard,
   profile: IconUser,
   security: IconLock,
+  chat: IconMessageChatbot,
 } satisfies Record<string, Icon>;
 
 export type IconKey = keyof typeof navigationIconMap;

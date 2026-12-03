@@ -74,6 +74,16 @@ export const navigationConfig: NavNode[] = [
     authority: ["owner", "admin"],
     subMenu: [],
   },
+  // Demo only: delete with /demo/* (PRD 2.5).
+  {
+    key: "demo-chat",
+    path: "/demo/chat",
+    titleKey: "nav.demoChat",
+    icon: "chat",
+    type: "item",
+    authority: [],
+    subMenu: [],
+  },
 ];
 
 /** The top-level node that is, or contains, the item with this key. */

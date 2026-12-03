@@ -188,6 +188,8 @@ describe("boot", () => {
     STRIPE_PRICE_PRO_YEARLY: "p2",
     STRIPE_PRICE_ONE_TIME: "p3",
     STRIPE_WEBHOOK_SECRET: "whsec_x",
+    AI_ADAPTER: "openai-compatible",
+    AI_API_KEY: "k",
   };
 
   it("refuses NODE_ENV=production with the console adapter", () => {

@@ -12,6 +12,7 @@
     "openapi:export": "tsx --env-file=../../.env.example src/export-openapi.ts"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.98",
     "@aws-sdk/client-s3": "^3.1183.0",
     "@aws-sdk/s3-request-presigner": "^3.1183.0",
     "@nestjs/common": "^11.2.11",
@@ -21,6 +22,7 @@
     "@qlastakit/core": "workspace:*",
     "@qlastakit/db": "workspace:*",
     "@qlastakit/email": "workspace:*",
+    "ai": "^7.0.188",
     "better-auth": "^1.7.28",
     "drizzle-orm": "^0.45.4",
     "express": "^5.3.0",

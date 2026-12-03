@@ -66,6 +66,8 @@ describe("storage env", () => {
       STRIPE_PRICE_PRO_YEARLY: "2",
       STRIPE_PRICE_ONE_TIME: "3",
       STRIPE_WEBHOOK_SECRET: "w",
+      AI_ADAPTER: "openai-compatible",
+      AI_API_KEY: "k",
     };
     expect(() => loadEnv(prod)).toThrow(/STORAGE_ADAPTER/);
     expect(loadEnv({ ...prod, STORAGE_ADAPTER: "s3" }).STORAGE_ADAPTER).toBe("s3");

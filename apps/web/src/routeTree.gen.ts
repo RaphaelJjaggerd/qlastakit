@@ -15,6 +15,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as AcceptInvitationIdRouteImport } from './routes/accept-invitation.$id'
+import { Route as DemoChatRouteImport } from './routes/demo.chat'
 import { Route as DevComponentsRouteImport } from './routes/dev.components'
 import { Route as OrganizationsNewRouteImport } from './routes/organizations.new'
 import { Route as SettingsBillingRouteImport } from './routes/settings.billing'
@@ -51,6 +52,11 @@ const SignUpRoute = SignUpRouteImport.update({
 const AcceptInvitationIdRoute = AcceptInvitationIdRouteImport.update({
   id: '/accept-invitation/$id',
   path: '/accept-invitation/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DemoChatRoute = DemoChatRouteImport.update({
+  id: '/demo/chat',
+  path: '/demo/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevComponentsRoute = DevComponentsRouteImport.update({
@@ -96,6 +102,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
+  '/demo/chat': typeof DemoChatRoute
   '/dev/components': typeof DevComponentsRoute
   '/organizations/new': typeof OrganizationsNewRoute
   '/settings/billing': typeof SettingsBillingRoute
@@ -111,6 +118,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
+  '/demo/chat': typeof DemoChatRoute
   '/dev/components': typeof DevComponentsRoute
   '/organizations/new': typeof OrganizationsNewRoute
   '/settings/billing': typeof SettingsBillingRoute
@@ -127,6 +135,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
+  '/demo/chat': typeof DemoChatRoute
   '/dev/components': typeof DevComponentsRoute
   '/organizations/new': typeof OrganizationsNewRoute
   '/settings/billing': typeof SettingsBillingRoute
@@ -144,6 +153,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/accept-invitation/$id'
+    | '/demo/chat'
     | '/dev/components'
     | '/organizations/new'
     | '/settings/billing'
@@ -159,6 +169,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/accept-invitation/$id'
+    | '/demo/chat'
     | '/dev/components'
     | '/organizations/new'
     | '/settings/billing'
@@ -174,6 +185,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/accept-invitation/$id'
+    | '/demo/chat'
     | '/dev/components'
     | '/organizations/new'
     | '/settings/billing'
@@ -190,6 +202,7 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   AcceptInvitationIdRoute: typeof AcceptInvitationIdRoute
+  DemoChatRoute: typeof DemoChatRoute
   DevComponentsRoute: typeof DevComponentsRoute
   OrganizationsNewRoute: typeof OrganizationsNewRoute
   SettingsBillingRoute: typeof SettingsBillingRoute
@@ -241,6 +254,13 @@ declare module '@tanstack/react-router' {
       path: '/accept-invitation/$id'
       fullPath: '/accept-invitation/$id'
       preLoaderRoute: typeof AcceptInvitationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/demo/chat': {
+      id: '/demo/chat'
+      path: '/demo/chat'
+      fullPath: '/demo/chat'
+      preLoaderRoute: typeof DemoChatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dev/components': {
@@ -302,6 +322,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   AcceptInvitationIdRoute: AcceptInvitationIdRoute,
+  DemoChatRoute: DemoChatRoute,
   DevComponentsRoute: DevComponentsRoute,
   OrganizationsNewRoute: OrganizationsNewRoute,
   SettingsBillingRoute: SettingsBillingRoute,

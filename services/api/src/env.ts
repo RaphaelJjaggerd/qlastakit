@@ -70,6 +70,13 @@ const schema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().optional(),
   // Where browsers read public objects (the bucket's public origin), no trailing slash needed.
   S3_PUBLIC_URL: z.url().optional(),
+  // AI (PRD 2.4): `fake` is the AI SDK's mock model; `openai-compatible` talks to any
+  // OpenAI-compatible endpoint (OpenRouter included). The base URL and key are required only
+  // then (checked below). The default model is a cheap one.
+  AI_ADAPTER: z.enum(["fake", "openai-compatible"]).default("fake"),
+  AI_BASE_URL: z.url().optional(),
+  AI_API_KEY: z.string().optional(),
+  AI_MODEL: z.string().min(1).default("openai/gpt-4o-mini"),
 });
 
 // Cross-field rules: a provider's keys only when it is selected, and no stand-in adapter
@@ -124,6 +131,23 @@ const checked = schema
             message: `required when STORAGE_ADAPTER=s3`,
           });
       }
+    }
+    if (env.AI_ADAPTER === "openai-compatible") {
+      for (const key of ["AI_BASE_URL", "AI_API_KEY"] as const) {
+        if (!env[key])
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: `required when AI_ADAPTER=openai-compatible`,
+          });
+      }
+    }
+    if (env.NODE_ENV === "production" && env.AI_ADAPTER === "fake") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["AI_ADAPTER"],
+        message: "must not be fake when NODE_ENV=production (the chat would only echo a stub)",
+      });
     }
     if (env.NODE_ENV === "production" && env.STORAGE_ADAPTER === "fake") {
       ctx.addIssue({
