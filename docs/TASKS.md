@@ -6208,8 +6208,8 @@ Ref: supastarter (study): payments, storage, AI.
   `account_not_linked`.
 - Done when: the builder's checks pass and the card closes awaiting the owner.
 - Sign-off (owner, after close): Google sign-in works locally.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-12-03: Built Google sign-in on fakes; awaiting the owner's sign-off above. Env
     `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (both in `.env.example`, empty). `auth.ts`
@@ -6238,6 +6238,42 @@ Ref: supastarter (study): payments, storage, AI.
     not run, and I did not open the page in a browser. The "off" API test's provider refusal
     only asserts a status of 400 or more. Stubs: none. Wishes: a fake OAuth provider for
     API tests so linking is provable without Google; a Playwright step for the sign-in page.
+  - Review: returned 2026-12-03. The checker ran `scripts/verify.sh` itself: all passed
+    (typecheck, lint, every check, tests, contract up to date). No runtime criterion for the
+    builder (the browser run is the owner's sign-off). The checker read the installed
+    better-auth 1.7.28 `api/routes/callback.mjs:167-169`: `handleOAuthUserInfo`'s
+    `"account not linked"` reaches the error URL as `error=account_not_linked`
+    (`split(" ").join("_")`), so the code `sign-in.tsx:36` matches is the real one, and
+    `link-account.mjs:171-172` confirms `requireLocalEmailVerified` defaults to true.
+    - Spec:
+      - [must] `docs/STANDARDS.md:44-46` (red first): the log names no red run for three of
+        the new tests. `services/api/src/auth/google.api.test.ts:26` ("reports it off and
+        refuses the provider", red would be `isGoogleOn` forced true),
+        `google.api.test.ts:56` ("refuses to boot with only one of the two variables", red
+        would be the new `superRefine` block in `env.ts:150-160` removed) and
+        `apps/web/src/features/auth/auth-form.test.tsx:123` (the click test; the log says
+        "The click test has no red run of its own"). Only the "on" API test and the two
+        notice/gating web tests have named red runs. **Recurs**: 3.5 and 3.6 were each
+        returned with this same [must], so it has now come up on three cards in a row. The
+        phase gate (3.G) should turn it into a check or a harder rule.
+      - [minor] `google.api.test.ts:28`: "refuses the provider" asserts only
+        `status >= 400`, so a 500 from a crash passes. The log says so; assert the status and
+        code Better Auth really returns for an unknown provider.
+      - [minor] `auth-form.tsx:66-69` and `sign-in.tsx:35-38`: any other Google failure that
+        returns to `/sign-in?error=…` (the user cancels consent, `access_denied`;
+        `email_not_found`; `unable_to_link_account`) shows the verification-link notice
+        "That link is invalid or has expired". The card asks only for `account_not_linked`,
+        but cancelling at Google is the usual failure and this message is wrong for it. A
+        generic "Google sign-in did not finish" notice for unknown codes would fix it.
+      - [minor] `auth-form.tsx:66`: the error callback is bare `/sign-in`, so a Google failure
+        during an invite drops the `invite`/`email` search and the user loses the
+        accept-invitation path. Not in the card; log it or pass the invite through.
+    - Standards:
+      - [minor] Duplicated code (possible): `auth-form.tsx:60` repeats the accept-invitation
+        URL built at `auth-form.tsx:88`. Extract it once.
+      - [minor] `auth-form.test.tsx:97-143`: `vi.unstubAllGlobals()` runs at the end of each
+        test body, so a failing assertion leaves `fetch` stubbed for later tests, and
+        `configureApi("http://localhost/api")` is never undone. Use `afterEach`.
 
 ## 3.G Phase 3 gate
 - Read: PRD §8, docs/STANDARDS.md, scripts/verify.sh
