@@ -6208,8 +6208,8 @@ Ref: supastarter (study): payments, storage, AI.
   `account_not_linked`.
 - Done when: the builder's checks pass and the card closes awaiting the owner.
 - Sign-off (owner, after close): Google sign-in works locally.
-- Status: done
-- Retries: 2
+- Status: todo
+- Retries: 3
 - Log:
   - 2026-12-03: Built Google sign-in on fakes; awaiting the owner's sign-off above. Env
     `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (both in `.env.example`, empty). `auth.ts`
@@ -6293,6 +6293,41 @@ Ref: supastarter (study): payments, storage, AI.
     Still not run: nothing talks to Google, and no browser was opened. `scripts/verify.sh`
     passed. Wishes: a lint or check that fails a card log lacking a red run per new test (this
     [must] is the fourth card in a row).
+  - Review: returned 2026-12-03. The checker ran `scripts/verify.sh` itself: all passed. No
+    runtime criterion for the builder. The red-run [must] from the first return is resolved;
+    the minors are addressed (the invite error callback is safe: `callback.mjs:84` uses
+    `appendQueryParams`, so `error=` is added to the existing `?invite=…&email=…`).
+    - Spec:
+      - [must] `apps/web/src/routes/sign-in.tsx:37`: a regression this retry adds. Better
+        Auth's verify-email redirect sends the error code in upper case: `redirectOnError`
+        in installed 1.7.28 `api/routes/email-verification.mjs:169` uses `error.code`, and
+        `defineErrorCodes` (`@better-auth/core` `utils/error-codes.mjs:4`) sets `code` to the
+        key, so the URL is `/sign-in?verified=1&error=INVALID_TOKEN` or `…TOKEN_EXPIRED`
+        (`auth-reset.api.test.ts:59` asserts `error=INVALID_TOKEN` exactly, and
+        `password-reset.tsx:11` already maps the upper-case key). `errorNotice` compares
+        against `"invalid_token" || "token_expired"`, so a bad or expired verification link
+        now shows "Sign-in did not finish. Try again." instead of "That link is invalid or has
+        expired". Before this commit any non-`account_not_linked` code showed the link
+        notice, so this used to work. Map the codes Better Auth really sends, `INVALID_TOKEN`
+        and `TOKEN_EXPIRED`, and decide what `USER_NOT_FOUND`/`INVALID_USER` from the same
+        route show. The log's "did not check against Better Auth's full list" is where it
+        slipped.
+      - [must] `apps/web/src/features/auth/auth-form.test.tsx:80-81`
+        (`docs/STANDARDS.md:33-35`): "a bad verification token lands on sign-in with an
+        invalid-link notice" opens `?error=invalid_token`, a code the API never sends, so it
+        stays green while the real `INVALID_TOKEN` URL shows the wrong notice. Use the URL the
+        API really produces (`?verified=1&error=INVALID_TOKEN`), add `TOKEN_EXPIRED`, and show
+        the test red against the current `sign-in.tsx:37`. The API test that should have
+        caught the case, `services/api/src/auth/auth.api.test.ts:109`, matches
+        `/error=invalid_token/i`; the `i` hides it. Not in this diff, but tightening it to the
+        exact code would pin the contract the web relies on. **Recurs** in kind: a test that
+        passes through a value the real system never produces (1.6's title test through
+        `i18n.t`).
+      - [minor] Log, retry 2: the invite test ("a Google start from an invitation …") is listed
+        as seen red, but its mutation is not named (only "the last" one's is). Name it.
+    - Standards:
+      - [minor] Mysterious name (possible): `auth-form.tsx:70` `retry` holds the error
+        callback's search params, not a retry. `errorSearch` or similar says what it is.
 
 ## 3.G Phase 3 gate
 - Read: PRD §8, docs/STANDARDS.md, scripts/verify.sh
