@@ -6098,8 +6098,8 @@ Ref: supastarter (study): payments, storage, AI.
 - Build: the per-user daily cap (resets at 00:00 UTC), a cheap default model, and the
   agent-guide line telling projects to delete `/demo/*`.
 - Done when: an API test proves the cap.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-12-03: Built the per-user daily cap. Migration `0008_ai_usage.sql` (`user_id`, UTC
     `day`, `count`, primary key on both) mirrored in `schema.ts`. Core `ai/cap.ts`
@@ -6123,6 +6123,42 @@ Ref: supastarter (study): payments, storage, AI.
   - Not done: I did not open the page in a browser, so the cap message on screen is not
     observed by me. Stubs: none. Wishes: a Playwright smoke step for `/demo/chat`; a
     shared helper for production-valid env fixtures.
+  - Review: returned 2026-12-03. The checker ran `scripts/verify.sh` itself: all passed
+    (typecheck, lint, every check, test, contract up to date). No runtime criterion (the
+    done criterion is an API test). The checker's own red runs (`vitest run
+    src/features/chat/chat.api.test.ts`, probes reverted with `git restore`, tree clean):
+    with `setWhere` removed from `cap.ts`, "counts per user per UTC day and stops at the cap"
+    (`:75`, no error thrown) and "refuses the request after the cap with 429" (`:90`, 200 not
+    429) went red; with the day shifted back one hour in `cap.ts` and `takeMessage` moved
+    above validation in the controller, the counting test went red at `:81` (00:00:00 still
+    capped) and "does not count a request that fails validation" went red at `:98` (429 not
+    400). So the code meets the done criterion and every new test can fail. The return is
+    only for the log.
+    - Spec:
+      - [minor] `chat.api.test.ts:67` names the test "counts per user per UTC day", but it
+        uses one user. The per-user part is proven by `:84`. Rename it (standard `:23`).
+      - [minor] `chat.api.test.ts:70`: the user id comes from `select ... from(user).limit(1)`.
+        That is the user just signed up only because `test/setup.ts` truncates between tests.
+        `signUpUser` returns the email, so look the user up by that.
+      - [minor] `apps/web/src/features/demo/chat-page.tsx:33`: the cap message branch has no
+        test and nobody has seen it on screen (the log says so). It also matches the
+        substring `rate_limited` in the error text. The SDK throws an `APICallError` that
+        carries `statusCode` (installed `ai@7.0.188`, `createUIApiCallError`), so checking
+        for 429 is less fragile.
+      - [minor] `apps/web/AGENTS.md:35-39` names the chat API folder but does not say whether
+        a project deletes it (and `AiModule`, `ai_usage`, `takeAiMessage`) with `/demo/*` or
+        keeps them. The delete list covers only web files. Say which.
+    - Standards:
+      - [must] `docs/STANDARDS.md:44-46` (red first): the log names no red run for the three
+        new tests in `chat.api.test.ts` (`:67`, `:84`, `:95`). The checker's runs above show
+        that they can go red. The standard still asks the log to name both runs. Run them
+        red against the state before this step (or the probes above) and green after, and
+        log both. **Recurring**: 1.5, 1.6, 2.6a, 2.10, 3.2 and 3.5 were returned for this.
+        3.G should turn this line into a check (for example, verify fails when a card's log
+        adds a test file without a "red" line).
+      - [minor] `docs/STANDARDS.md:49-51` (docs citation): `onConflictDoUpdate({ setWhere })`
+        (`packages/ts/core/src/ai/cap.ts:20-24`) cites no source. Cite the fetched Drizzle
+        page, or write "installed sources, not the docs" (3.2 and 3.3 got the same note).
 
 ## 3.7 Google sign-in
 - Non-blocking (owner, 2026-12-02): built and closed without real Google credentials.
