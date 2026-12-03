@@ -5938,8 +5938,8 @@ Ref: supastarter (study): payments, storage, AI.
 - Done when: an API test with the fake AI adapter shows the endpoint refuses a request
   with no session and streams the fake's reply as SSE; runtime: a reply streams into the
   page.
-- Status: done
-- Retries: 0
+- Status: todo
+- Retries: 1
 - Log:
   - 2026-12-03: Built (mode `study`, nothing copied; supastarter's persisted chats and AI SDK 4
     calls not followed). API: `adapters/ai` (`createAiModel(env)` returns the SDK's
@@ -5963,6 +5963,58 @@ Ref: supastarter (study): payments, storage, AI.
     owner's sign-off.
   - Stubs: none. Wishes: a Playwright smoke step for `/demo/chat`; a helper for env-fixture
     "production-valid" values shared by the env tests (three tests now hand-build one).
+  - Review: returned 2026-12-03. `scripts/verify.sh` passes (typecheck, lint, every check,
+    test, contract up to date). Runtime: the checker ran it itself with a Playwright probe on
+    the smoke config (production build, `vite preview`, fake adapter;
+    `.potato/tmp/chat-probe.spec.mts` and `chat-probe.config.mts`, gitignored). Signed out,
+    `/demo/chat` redirects to sign-in. Signed in, the nav item shows, "Hi there" is sent,
+    `/api/chat` answers 200 `text/event-stream`, "Hello from the fake model." appears in the
+    assistant row, a second message gets a second reply, and there are no console errors.
+    The runtime criterion is met. The code is sound; the return is for the log and two
+    standards that name this card or recur.
+    - Spec:
+      - [must] `docs/TASKS.md:5944-5965` (log) and PRD §3.5 row 3 (`docs/PRD.md:283`): the card
+        and PRD 3.5 say "confirm the export name in current docs", and the §3.5 row is proven
+        only by "the task log citing the current docs used". The log cites no page for any AI
+        SDK call (`MockLanguageModelV4` from `ai/test`, `streamText`,
+        `convertToModelMessages`, `pipeUIMessageStreamToResponse`, `createOpenAICompatible`,
+        `useChat`, `DefaultChatTransport`). It also does not say "installed sources, not the
+        docs". `docs/STANDARDS.md:49-54` names 3.5 directly: it needs the fetched page with its
+        URL in the log, or it is `blocked` until the owner amends the PRD. Fix: fetch the
+        current AI SDK pages (mock models/testing, `streamText`, the UI message stream
+        response for Node/Express, `useChat` transport, the openai-compatible provider), put
+        their URLs in the log, and change any call that differs. If they cannot be fetched,
+        set the card `blocked`. **Recurring**: docs citation returned 2.4a, 2.4c, 2.6a, 2.6b,
+        3.2 and 3.3.
+      - [must] `docs/TASKS.md:5960-5961`: the card closed `done` while its log says the
+        runtime criterion was "not observed by me". `docs/STANDARDS.md:55-56`: a card whose
+        done criterion is a runtime run is not closed `done` unless the log names that run
+        and its result; otherwise it is `blocked`. The checker's run above passes, so the fix
+        is only to run it and log the run and its result (the probe above can be the
+        "Playwright smoke step" wish). **Recurring**: 2.6b, 2.8a, 2.8b.
+      - [minor] `services/api/src/features/chat/chat.controller.ts:21-24`: the body is typed
+        `{ messages?: UIMessage[] }` and only the array length is checked. A signed-in client
+        that sends malformed messages (`[{"role":"user"}]`, a bogus role, `["str"]`) gets
+        500 `internal_error`, logged as an unhandled error (checker's probe, all three). The
+        log's "1 to 50 messages else `validation_error`" is true only of the count. Validate
+        the messages (the SDK's own UI-message validator or a zod schema) so a bad body is a
+        400 `validation_error`, and add a test.
+      - [minor] `services/api/src/env.ts:145-151`: "refuses to boot when `NODE_ENV=production`
+        and AI is `fake`" (PRD 2.4) has no test. The rule works (checker's tsx probe:
+        `AI_ADAPTER: must not be fake when NODE_ENV=production`), but storage
+        (`storage.test.ts:72`) and email each have a test for their version of the rule.
+    - Standards:
+      - [must] `docs/STANDARDS.md:44-46` (red first): the log names no red run for the four
+        new tests in `chat.api.test.ts` (no session gives 401, SSE text-deltas, empty list
+        gives 400, env rule). Show each red against the state before its step (for example,
+        without `SessionGuard`, without the pipe, without the length check, without the
+        `superRefine` branch) and green after, and log both runs. **Recurring**: 1.5, 1.6,
+        2.6a, 2.10 and 3.2 were returned for this.
+      - [minor] `docs/STANDARDS.md:20` (claims): see the `validation_error` claim above.
+    - Reference (supastarter, study): nothing copied. The vet report's defects were avoided:
+      no persisted chats, so no client-overwritten history, and a message-count bound exists.
+      The report's "cite the current docs" (`docs/references/supastarter.md:101-103`) is the
+      first Spec `[must]`, not a separate finding.
 
 ## 3.6 AI cap
 - Read: PRD §2.4
