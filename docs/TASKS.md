@@ -6064,6 +6064,34 @@ Ref: supastarter (study): payments, storage, AI.
     - `scripts/verify.sh`: all passed.
     - Stubs: none. Wishes: the probe promoted to a smoke step (still not added, outside this
       card); a shared "production-valid env" fixture for the env tests (now four hand-built).
+  - Review: approved 2026-12-03 (retry 1). The checker ran `scripts/verify.sh` itself: all
+    passed (typecheck, lint, every check, test, contract up to date). Runtime: the checker
+    re-ran `pnpm exec playwright test -c .potato/tmp/chat-probe.config.mts` on this commit:
+    2 passed. Signed out, the page redirects to sign-in. Signed in, `/api/chat` answers 200
+    `text/event-stream`, the fake's reply shows in the assistant row, a second message gets a
+    second reply, and there are no console errors. The three malformed bodies now return 400
+    `validation_error` ("Messages are not valid chat messages"). All three earlier `[must]`s
+    are fixed: the AI SDK pages are cited by URL, the runtime run is logged with its result,
+    and red runs are logged for the new tests. Both earlier minors are fixed too:
+    `validateUIMessages` in `chat.controller.ts:31-36`, and the production-fake test in
+    `chat.api.test.ts:37`.
+    - Spec:
+      - [minor] `chat.api.test.ts:82-86` ("refuses an empty message list"): this test has
+        never been seen red. The log says it stays green with the count check removed,
+        because `validateUIMessages` also rejects `[]`. Nobody ran it with both checks
+        removed. It also asserts only the 400, not `validation_error`. The behaviour is real
+        (two layers refuse an empty list), so this is not a return. Next time the file
+        changes, assert the code and show the test red with both checks removed.
+      - [minor] `docs/TASKS.md:6045-6047`: the log says "four temporary mutations" and then
+        lists five (guard, `>` cap, `=== 0`, pipe, production-fake branch). Standard `:20`
+        (claims).
+    - Standards:
+      - [minor] `chat.api.test.ts:101` ("a message with no parts" is `[{ role: "user" }]`):
+        the fixture also has no `id`, so the 400 may come from the missing id and not the
+        missing parts. Standard `:33` (path the name claims): give the fixture an `id`, or
+        rename the case.
+    - Reference (supastarter, study): nothing copied. This retry changed no reference-shaped
+      code.
 
 ## 3.6 AI cap
 - Read: PRD §2.4
