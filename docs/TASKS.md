@@ -6360,6 +6360,33 @@ Ref: supastarter (study): payments, storage, AI.
     Still not run: nothing talks to Google, no browser opened, and `TOKEN_EXPIRED`,
     `USER_NOT_FOUND` and `INVALID_USER` have no API test producing them (only the codes read
     from source). Stubs: none. Wishes: none new.
+  - Review: approved 2026-12-03 (retry 3). The checker ran `scripts/verify.sh` itself: all
+    passed (typecheck, lint, every check, tests, contract up to date). No runtime criterion
+    for the builder; the owner's sign-off (Google sign-in works locally) is still open. The
+    checker's own red run: `sign-in.tsx:42` put back to the old
+    `"invalid_token" || "token_expired"` comparison, and all four `test.each` cases in
+    `auth-form.test.tsx` failed (4 failed, 11 passed). After the revert, 15 passed and the
+    tree was clean. The checker read the installed better-auth 1.7.28
+    `email-verification.mjs:180-195, 277-278`: the only `redirectOnError` codes are
+    `INVALID_TOKEN`, `TOKEN_EXPIRED`, `USER_NOT_FOUND` and `INVALID_USER`, which match
+    `VERIFY_LINK_ERRORS`. `callback.mjs:87` passes Google's own `error` (such as
+    `access_denied`) through, so the comment at `sign-in.tsx:36-37` is accurate.
+    - Spec: both [must]s from the second return are resolved. `auth.api.test.ts:109`
+      now asserts the exact `INVALID_TOKEN` code. The web test opens the real
+      `?verified=1&error=<CODE>` URL and also checks that the "confirmed" notice does not show
+      (the `error` branch wins over `verified` at `sign-in.tsx:48-51`). Both minors are done:
+      the invite mutation is named and `retry` is renamed to `errorSearch`. Nothing changed
+      outside the card's scope.
+      - [minor] `auth-form.test.tsx:83`: the `TOKEN_EXPIRED`, `USER_NOT_FOUND` and
+        `INVALID_USER` cases open URLs that no API test produces. This falls short of the
+        advisor's hint ("a web test may open only a URL that an API test asserts exactly").
+        The log says so, and the checker confirmed the codes in the source. An API test that
+        reaches `TOKEN_EXPIRED` (an expired JWT) would close the gap.
+    - Standards: no findings. `VERIFY_LINK_ERRORS` is a clear name, and the comment at
+      `sign-in.tsx:33-37` claims only what the source shows.
+    - Recurs (for 3.G): this card was returned for missing red runs (third card in a row) and
+      for a test that passed through a value the real system never sends (as in 1.6). Both
+      are fixed here, but the gate should turn them into a check or a standard.
 
 ## 3.G Phase 3 gate
 - Read: PRD §8, docs/STANDARDS.md, scripts/verify.sh
