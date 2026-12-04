@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { appConfig } from "@/config/app.config";
-import { AuthForm } from "@/features/auth/auth-form";
+import { type AuthNotice, AuthForm } from "@/features/auth/auth-form";
 
 export const Route = createFileRoute("/sign-in")({
   // The auth layout frames its own content, so no padding or footer from the container.
@@ -30,10 +30,23 @@ export const Route = createFileRoute("/sign-in")({
   component: SignIn,
 });
 
+// `?error=` has two senders with different spellings:
+// - The verification link (better-auth `email-verification.mjs`, `redirectOnError`) sends its
+//   upper-case error keys: INVALID_TOKEN, TOKEN_EXPIRED, USER_NOT_FOUND, INVALID_USER.
+// - The Google callback (`callback.mjs`) sends lower-case words, e.g. `account_not_linked`,
+//   or `access_denied` when consent is cancelled.
+const VERIFY_LINK_ERRORS = ["INVALID_TOKEN", "TOKEN_EXPIRED", "USER_NOT_FOUND", "INVALID_USER"];
+
+function errorNotice(error: string): AuthNotice {
+  if (error === "account_not_linked") return "accountNotLinked";
+  if (VERIFY_LINK_ERRORS.includes(error)) return "linkInvalid";
+  return "signInFailed";
+}
+
 function SignIn() {
   const { verified, reset, error, invite, email } = Route.useSearch();
   const notice = error
-    ? "linkInvalid"
+    ? errorNotice(error)
     : verified
       ? "verified"
       : reset

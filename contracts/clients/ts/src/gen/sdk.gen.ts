@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateNoteData, CreateNoteResponses, GetHealthData, GetHealthResponses, ListNotesData, ListNotesResponses } from './types.gen';
+import type { CreateCheckoutData, CreateCheckoutResponses, CreateNoteData, CreateNoteResponses, CreatePortalData, CreatePortalResponses, GetBillingData, GetBillingResponses, GetHealthData, GetHealthResponses, GetPublicConfigData, GetPublicConfigResponses, ListNotesData, ListNotesResponses, SaveAvatarUploadData, SaveAvatarUploadResponses, SaveOrgLogoUploadData, SaveOrgLogoUploadResponses, SignAvatarUploadData, SignAvatarUploadResponses, SignOrgLogoUploadData, SignOrgLogoUploadResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -18,6 +18,8 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
 
+export const getPublicConfig = <ThrowOnError extends boolean = false>(options?: Options<GetPublicConfigData, ThrowOnError>): RequestResult<GetPublicConfigResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetPublicConfigResponses, unknown, ThrowOnError>({ url: '/config', ...options });
+
 export const getHealth = <ThrowOnError extends boolean = false>(options?: Options<GetHealthData, ThrowOnError>): RequestResult<GetHealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetHealthResponses, unknown, ThrowOnError>({ url: '/health', ...options });
 
 export const listNotes = <ThrowOnError extends boolean = false>(options?: Options<ListNotesData, ThrowOnError>): RequestResult<ListNotesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListNotesResponses, unknown, ThrowOnError>({ url: '/notes', ...options });
@@ -30,3 +32,38 @@ export const createNote = <ThrowOnError extends boolean = false>(options: Option
         ...options.headers
     }
 });
+
+export const getBilling = <ThrowOnError extends boolean = false>(options?: Options<GetBillingData, ThrowOnError>): RequestResult<GetBillingResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetBillingResponses, unknown, ThrowOnError>({ url: '/billing', ...options });
+
+export const createCheckout = <ThrowOnError extends boolean = false>(options: Options<CreateCheckoutData, ThrowOnError>): RequestResult<CreateCheckoutResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateCheckoutResponses, unknown, ThrowOnError>({
+    url: '/billing/checkout',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const createPortal = <ThrowOnError extends boolean = false>(options?: Options<CreatePortalData, ThrowOnError>): RequestResult<CreatePortalResponses, unknown, ThrowOnError> => (options?.client ?? client).post<CreatePortalResponses, unknown, ThrowOnError>({ url: '/billing/portal', ...options });
+
+export const signAvatarUpload = <ThrowOnError extends boolean = false>(options: Options<SignAvatarUploadData, ThrowOnError>): RequestResult<SignAvatarUploadResponses, unknown, ThrowOnError> => (options.client ?? client).post<SignAvatarUploadResponses, unknown, ThrowOnError>({
+    url: '/uploads/avatar/sign',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const saveAvatarUpload = <ThrowOnError extends boolean = false>(options?: Options<SaveAvatarUploadData, ThrowOnError>): RequestResult<SaveAvatarUploadResponses, unknown, ThrowOnError> => (options?.client ?? client).post<SaveAvatarUploadResponses, unknown, ThrowOnError>({ url: '/uploads/avatar/save', ...options });
+
+export const signOrgLogoUpload = <ThrowOnError extends boolean = false>(options: Options<SignOrgLogoUploadData, ThrowOnError>): RequestResult<SignOrgLogoUploadResponses, unknown, ThrowOnError> => (options.client ?? client).post<SignOrgLogoUploadResponses, unknown, ThrowOnError>({
+    url: '/uploads/org-logo/sign',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const saveOrgLogoUpload = <ThrowOnError extends boolean = false>(options?: Options<SaveOrgLogoUploadData, ThrowOnError>): RequestResult<SaveOrgLogoUploadResponses, unknown, ThrowOnError> => (options?.client ?? client).post<SaveOrgLogoUploadResponses, unknown, ThrowOnError>({ url: '/uploads/org-logo/save', ...options });

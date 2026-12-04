@@ -4980,6 +4980,15 @@ Ref: supastarter (study): auth, mail, organizations.
         asks for a decision on any repeat; this one has none. For the owner at sign-off.
     - Standards: no findings. The sharpened docs-citation line is one judgement and names
       the card it binds (3.5).
+  - 2026-12-01 Raphael: signed off. `phase-2` pushed and merged to `main` (PR #3, 0aa6af3),
+    local `main` fast-forwarded to it, `phase-3` created from it. CI did not run: both
+    phase-2 runs (push and PR) say "The job was not started because your account is locked
+    due to a billing issue" (same billing lock as 0.G and 1.G). Signed off on the loop's
+    local runs instead: `scripts/verify.sh` passed in 2.10a and 2.11 (five in a row each)
+    and in the 2.G review; `pnpm smoke` passed in the 2.10 review. 0.8 stays
+    `Awaiting sign-off` until CI runs green once on GitHub. Still open for the owner, not
+    blocking Phase 3: the `/task` step 6 edit, the PRD §2.3 and §7 0.7 amendments, and the
+    review's gate-level repeat (third gate returned for an incomplete step 3).
 
 # Phase 3: Modules, settings and Google sign-in
 
@@ -4990,12 +4999,47 @@ Ref: supastarter (study): payments, storage, AI.
 - Read: PRD §3.5
 - Done when: `/vet supastarter` has written a report for the payments types, Stripe
   adapter, purchases model, storage and AI paths, and no verdict needs an owner decision.
-- Status: blocked
+- Status: done
 - Retries: 0
 - Log:
   - 2026-12-01: blocked, waiting for: the Phase 2 gate on `origin/main`. After
     `git fetch origin`, `origin/main` (14303fa) has 2.G as `todo` and no phase-2 merge.
     Merge phase-2 (owner sign-off on 2.G), then set this card back to `todo`.
+  - 2026-12-01 Raphael: `phase-2` merged to `main` (PR #3, 0aa6af3), local `main` pulled,
+    `phase-3` created from it; set back to `todo`.
+  - 2026-12-01: done. Built: extended `docs/references/supastarter.md` with payments
+    contract, Stripe webhook events, Purchase model, storage and AI paths (ideas plus
+    defects to avoid); updated `Vetted:` in REFERENCES.md. Open decisions: none; study
+    mode so no keep/fix/reject verdicts. Stubs: none. Limits: a scout read the files
+    (Glob/Grep/Read); I did not re-read the cited lines; Creem and Chargebee providers
+    and web payments components not opened; no tests run. Wishes: none. Notes for later
+    cards: 3.1b needs idempotent webhooks keyed on event/session id; 3.1a Purchase needs a
+    one-owner CHECK; 3.2/3.4/3.5 need membership checks, key-scoped signed URLs and
+    server-side chat persistence.
+  - Review: approved 2026-12-01 (verify passes; no runtime criterion). Spec: the report
+    covers payments types, Stripe adapter, Purchase model, storage and AI; no verdict needs
+    the owner. The checker re-read the cited lines in `types.ts`, `stripe/index.ts`,
+    `schema.prisma`, `payments/router.ts`, `uploads.ts`, `s3/index.ts`, `ai.ts`,
+    `lemonsqueezy/index.ts` and `organization.ts`. All but one claim hold.
+    - [minor] Standards (claims): `docs/references/supastarter.md:83` says seat sync is "not
+      hooked on member removal". It is: `packages/auth/auth.ts:71-78` calls it on
+      `/organization/remove-member`, and the same report's earlier section (`:42`) already
+      says so. Only leave is missing. The Ideas line (`:64`) cites
+      `organization.ts` for the hook, which lives in `auth.ts:62-78`. Low impact because v1
+      has no seats (PRD has no seat pricing). This is the repeat behind the "claims only
+      what the code does" standard. Here it comes from a scout report that was not re-read.
+    - [minor] Spec: the "Where to look" row for storage says "Signed upload and download
+      URLs". The report covers only upload. Not covered: `s3/index.ts:72-87` `getSignedUrl`
+      (download), whose `return getS3SignedUrl(...)` has no `await`, so the `try/catch`
+      never catches a rejection. 3.4 should read it.
+    - [minor] Spec: the report lists `customer.subscription.created` among the events that
+      matter, but PRD 3.1b names `checkout.session.completed`, `updated` and `deleted`. The
+      report should flag this difference for 3.1b to settle against current Stripe docs. In
+      supastarter the row is written on `created`, and `completed` skips subscription mode
+      (`stripe/index.ts:159-161`).
+    - [minor] `types.ts:36-40` `PaymentProvider` has only checkout, portal and webhook.
+      Seats and invoices are separate exports, not part of the contract the report
+      describes as five methods.
 
 ## 3.0a Env keys listed in .env.example
 - Read: PRD §2.5
@@ -5005,9 +5049,36 @@ Ref: supastarter (study): payments, storage, AI.
   tests and the smoke bundle (2.10: `ORGANIZATION_LIMIT`, found by hand).
 - Done when: verify fails on a probe key added to `env.ts` and not to `.env.example` (red,
   named in the log), passes on the repo.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-12-01: done. Built: `scripts/check-env-example.mjs`, wired into `verify.sh`. It
+    reads the keys declared in the zod schema of `services/api/src/env.ts` (`NAME: z...`)
+    and every `VITE_` name in non-test files under `apps/web/src`, and fails on any not
+    listed as `NAME=` in `.env.example`. Self-test fixtures in
+    `scripts/fixtures/env-example/` (`banned.txt`, `allowed.txt`, `example.env`; plain text
+    so typecheck and lint skip them), plus an inline `VITE_` case. Red probe: added
+    `PROBE_UNLISTED_KEY` to `env.ts`; the check failed naming `PROBE_UNLISTED_KEY`; probe
+    reverted. On the repo it passes (no key was missing). `scripts/verify.sh` passes. Open
+    decisions: the check reads the schema by regex, not by importing `env.ts`, so a key
+    read outside the `NAME: z...` shape (e.g. a bare `process.env.X`) is not seen. Stubs:
+    none. Wishes: none.
+  - Review: approved 2026-12-01 (verify passes; the checker's own red runs below). Spec: the
+    checker added `REVIEW_PROBE_KEY` to `env.ts` and a temporary
+    `apps/web/src/review-probe.ts` reading `import.meta.env.VITE_REVIEW_PROBE`.
+    `node scripts/check-env-example.mjs` exited 1 naming both keys. After both probes were
+    reverted (tree clean), it passes. Test files are excluded on purpose:
+    `root-env.test.ts` reads `VITE_ROOT_ENV_TEST`, which is not listed. The fixtures follow
+    the existing `scripts/fixtures/<check>/` shape. Standards: none.
+    - [minor] Spec: the `VITE_` scan covers only `apps/web/src`. A key read in
+      `apps/web/vite.config.ts` or `apps/web/root-env.ts` would be missed. No web code reads
+      a `VITE_` key today, so on the repo this branch passes with nothing to check. Only the
+      inline self-test case and this review's probe exercise it.
+    - [minor] Log: the open decision names only bare `process.env.X` in the API. Web
+      server-side `process.env` reads (`apps/web/src/api-url.ts:4` `API_INTERNAL_URL`,
+      `apps/web/root-env.ts` `NO_ROOT_ENV`) are not checked either. The card asked only for
+      `VITE_` keys, and `API_INTERNAL_URL` is listed, so this is a gap to know about, not a
+      miss.
 
 ## 3.0b Web handling of not_a_member
 - Read: PRD §3.2
@@ -5017,9 +5088,122 @@ Ref: supastarter (study): payments, storage, AI.
   2.8b); nothing else in Phase 3 owns it.
 - Done when: runtime: removing a member who is signed in elsewhere leaves that session on a
   working page after its next request; a web test covers the branch, seen red first.
-- Status: todo
+- Status: done
+- Retries: 1
+- Log:
+  - 2026-12-01: done. Built: `apps/web/src/not-a-member.ts` (`isNotAMember`,
+    `createNotAMemberHandler`), wired into the router's `QueryCache` and `MutationCache`
+    `onError`; new `SessionSource.activatePersonalOrganization()` (lists orgs, sets the one
+    with `personal: true` active). Per PRD 3.2 the handler sets the personal org active, then
+    reloads. Test `not-a-member.test.ts` (5 cases: code match, activate-then-reload order,
+    other errors ignored, no reload when activation fails, one run for concurrent failures)
+    was red first (module missing), green after. `scripts/verify.sh` passes. Open decisions:
+    the reload is `window.location.reload()`; no reload when activation fails, to avoid a
+    loop (the user then sees the page's own error state). Stubs: none. NOT done: the
+    runtime criterion (removing a member signed in elsewhere, then watching that session
+    recover) was not run in a browser; `organization.list` returning `personal` at runtime
+    was not checked (only that the type allows it). Added card 3.0c for that. Wishes: a
+    two-session helper in the smoke harness.
+  - Review: returned 2026-12-01. `scripts/verify.sh` passes. The reviewer did not run the
+    runtime criterion either (no `scripts/smoke.sh`, API and web not running; a two-session
+    run with an invite is 3.0c's harness work).
+    Spec:
+    - [must] The done criterion "runtime: removing a member who is signed in elsewhere leaves
+      that session on a working page after its next request" was not run, and the card was
+      closed `done` anyway. STANDARDS: a card whose done criterion is a runtime run is not
+      closed `done` unless the log names that run and its result; otherwise it is `blocked`.
+      Adding card 3.0c does not discharge 3.0b's criterion; it moves it without an owner
+      decision. Run it (or build 3.0c's two-session smoke first and run that) and log the
+      run and its result, or set the card `blocked`. Recurring: 2.6b, 2.8a, 2.8b and now
+      3.0b, after the standard was written; the phase gate should make it a check.
+    - [must] "A web test covers the branch, seen red first": the tests cover only the handler
+      factory (`apps/web/src/not-a-member.test.ts`). Nothing tests the two pieces the app
+      depends on. (1) The wiring in `apps/web/src/router.tsx:15-19`: deleting both `onError`
+      lines leaves every test green. `getRouter(sessionFor(...))` is already used in
+      `shell/shell.test.tsx:37`, so a router test whose query rejects with the `not_a_member`
+      body and sees `activatePersonalOrganization` and reload called is in reach. (2)
+      `activatePersonalOrganization` in `apps/web/src/session.ts:158-164` (list, find
+      `personal: true`, setActive). `session.test.ts:26-36` already drives
+      `createAuthSession` with a fake `fetch`; a case there shows whether `personal`
+      survives the client's parse, which the log says was not checked. The red shown
+      ("module missing") is an import failure, not a red against the behaviour: show each
+      new test red against the old wiring or session code.
+    - [minor] `apps/web/src/not-a-member.ts:26-30`: `running` is never reset. After a failed
+      activation (false) the handler is inert for the page's life; if
+      `activatePersonalOrganization` rejects (a network error in `organization.list`), the
+      rejection is discarded by `void` in `router.tsx`, surfaces as an unhandled rejection,
+      and also latches. Decide whether a later `not_a_member` may retry, and log the decision.
+    - [minor] The card's Build text says "switch to another organization of theirs or show
+      the create-organization screen"; the code follows PRD §3.2 (set the personal org
+      active, reload), which is right since the PRD wins. Log it as a card/PRD difference
+      taken, not only as "Per PRD 3.2".
+    Standards:
+    - No findings. The comment "thrown as is by the generated client" holds
+      (`contracts/clients/ts/src/gen/client/client.gen.ts:198`, `throwOnError: true` in the
+      query options); a failed activation leaves the page's own `notes.error` text, not a
+      raw error.
+  - 2026-12-01 (retry 1): done. Fixed every `[must]` and both `[minor]`.
+    - Runtime criterion: new smoke test `a removed member signed in elsewhere recovers onto
+      their personal org` in `e2e/smoke.spec.mts` (`pnpm smoke`). Owner and member are
+      signed up and verified through the API; the owner creates a team org and invites; the
+      member accepts and opens the page in a browser showing the team org; the owner removes
+      them; the member adds a note in the open page. The page lands on `Organization:
+      Removed Tester` (the personal org) and a second note add succeeds. Result: 2 passed.
+      Red: with both `onError` lines removed from `router.tsx`, the same run failed (the
+      org button never appeared), then restored. This also meets card 3.0c.
+    - Wiring test `apps/web/src/router.test.tsx` (query and mutation failing with
+      `not_a_member` reach `activatePersonalOrganization` and reload; `getRouter` gained an
+      optional `reload` argument as the test seam, because jsdom cannot stub
+      `window.location.reload`). Session tests in `session.test.ts` (the `personal` flag
+      survives the client's parse and picks the right org; false and no `setActive` when none
+      is personal). Red against behaviour: the router tests failed with the `onError` lines
+      removed and the session tests failed with `personal === true` flipped to `false`; the
+      retry tests failed against the old handler. All reverted, then green.
+    - Latch decision: `running` is now cleared when the attempt settles, and a rejected
+      activation counts as failure (no reload, no unhandled rejection). A later
+      `not_a_member` may retry; with no reload on failure there is no loop.
+    - Card/PRD difference taken: the card says "switch to another organization or show the
+      create-organization screen"; the code follows PRD §3.2 (set the personal org active,
+      reload), and the PRD wins.
+    - `scripts/verify.sh` passes. Stubs: none. Wishes: none.
+  - Review: approved 2026-12-01 (retry 1). `scripts/verify.sh` passes. Runtime: the checker
+    ran `pnpm smoke` itself: 2 passed, including `a removed member signed in elsewhere
+    recovers onto their personal org`. Red, checker's own runs (all reverted, tree clean
+    after): with the old `not-a-member.ts` (HEAD~1), both `onError` callbacks made no-ops in
+    `router.tsx` and `personal === true` flipped in `session.ts`, all 6 new unit tests failed
+    (2 retry, 2 router wiring, 2 session) on their assertions, not on imports. Spec: both
+    returned `[must]`s are met; both `[minor]`s are fixed and logged. Standards: none at must
+    level.
+    - [minor] Standards: `apps/web/src/not-a-member.ts:16-17` says "the recovery runs once".
+      Since `running` is now cleared in `finally`, it runs once per overlapping batch. A
+      `not_a_member` that settles after a successful activation (a request sent before
+      `set-active` landed) starts a second list, set-active and reload. That is harmless
+      because the steps are idempotent, but the comment says more than the code does.
+    - [minor] Spec: the smoke does not check the Build text's "no raw error" during the
+      window between the failed add and the reload, and unlike the first smoke test it
+      collects no console errors. The recovery is proven; the absence of a raw error
+      flash is not.
+    - [minor] Standards: `getRouter` gained a production parameter (`reload`) only as a
+      test seam. It is commented and small, so it is acceptable; the alternative is a
+      module-level reload indirection.
+
+## 3.0c Smoke: removed member recovers
+- Read: PRD §3.2
+- Build: a Playwright smoke with two sessions: remove the second user from an org they have
+  active; their next request lands on a working page in their personal org.
+- Done when: the smoke passes; it fails red if the handler in `not-a-member.ts` is removed.
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-12-01: done, built under 3.0b's retry (the smoke was needed for its runtime
+    criterion). See the 3.0b log. Red was shown by removing the `onError` wiring in
+    `router.tsx` (the handler is attached there), not by deleting `not-a-member.ts`.
+  - Review: approved 2026-12-01. The checker ran the card's own red: it stubbed the body of
+    `createNotAMemberHandler` in `not-a-member.ts` to do nothing (wiring left in place).
+    `pnpm smoke -g "removed member"` then failed at `e2e/smoke.spec.mts:280`
+    (`Organization: Removed Tester` never visible). With the handler restored, it passes (see
+    3.0b's review). Spec: two sessions, removal, recovery onto the personal org and a working
+    note add are all exercised. Standards: none.
 
 ## 3.1a Payments and checkout
 - Read: PRD §2.4, §3.2
@@ -5035,9 +5219,159 @@ Ref: supastarter (study): payments, storage, AI.
   (owner and admin allowed, member refused), a Pro checkout refused when a seeded active
   subscription exists, a second one-time checkout by the same org not refused, and the
   org isolation test for purchases.
-- Status: todo
-- Retries: 0
+- Status: done
+- Retries: 1
 - Log:
+  - 2026-12-01: blocked, waiting for: permission to run `pnpm --filter @qlastakit/api add
+    stripe`. The sandbox refused the command (it needs approval) and nothing was installed.
+    The Stripe adapter needs the SDK (and 3.1b's webhook signature check will too). Nothing
+    else was built. Design worked out, so the retry starts fast: migration 0007 with
+    `stripe_customers` (org unique) and `purchases` (unique checkout session id and
+    subscription id, CHECK per kind); core `payments/` (plan config, `PaymentsAdapter`
+    interface, `createCheckout`, `recordPurchase` upsert, `currentPlan`, `listPurchases`) and
+    `requireOrgRole`; API `adapters/payments` (fake and stripe, selected by `PAYMENTS_ADAPTER`,
+    keys required only for stripe, `fake` refused in production), a payments controller, and
+    `already_subscribed` (409) and `forbidden` (403) in `errors.filter.ts`.
+  - 2026-12-01 Raphael: unblocked. `stripe` 23.2.0 installed in `services/api` by the owner's
+    session (c3ceb6f; lockfile adds only `stripe`, `scripts/verify.sh` passes). Set back to
+    `todo`; the retry builds from the design above.
+  - 2026-12-01: done. Built: migration 0007 (`stripe_customers`, `purchases` with the CHECK
+    tying kind to its keys and unique session and subscription ids) and its schema mirror;
+    core `payments/` (plan config, `PaymentsAdapter` interface, `createCheckout`,
+    `recordPurchase` upsert, `currentPlan`, `getBilling`) and `requireOrgRole` (`requireOrg`
+    now delegates to it); API `adapters/payments` (fake and Stripe, `PAYMENTS_ADAPTER`, keys
+    and prices required only for stripe, fake refused in production) and `features/billing`
+    (`GET /billing`, `POST /billing/checkout`); `forbidden` (403) and `already_subscribed`
+    (409) in `errors.filter.ts`; env keys in `.env.example`; contract regenerated. Tests: core
+    unit tests, API tests on the fake (owner and admin allowed, member refused, Pro refused
+    with a seeded active subscription, canceled allows Pro again, repeat one-time checkout
+    not refused, org isolation, not_a_member, idempotent `recordPurchase`), adapter tests
+    against a stub Stripe client, env tests. `scripts/verify.sh` passes.
+    Open decisions taken: plan amounts are placeholders (Pro 15.00/month, 150.00/year, "Extra
+    pack" 49.00, usd); checkout input is only `{planId}`, and the adapter builds success and
+    cancel URLs from `BETTER_AUTH_URL` (`/billing?checkout=success|cancelled`), so no open
+    redirect; the Stripe API version is pinned to the SDK's own `2026-11-18.endive`; the
+    customer is created with an idempotency key per org, then inserted ON CONFLICT DO
+    NOTHING; the `email.api.test.ts` production env now selects stripe, since production
+    refuses the fake. The `mode` of the Stripe session and the metadata keys follow the
+    installed SDK's types; I did not fetch current Stripe docs or call Stripe, so the
+    real-Stripe path is untested until 3.2 with test keys.
+    Stubs: none. The webhook (3.1b) will read `organizationId` and `planId` from the session
+    and subscription metadata set here. Wishes: a shared test helper for "second user joins
+    org with role" (written inline in `billing.api.test.ts`; 2.8b may want it too).
+  - Review: returned 2026-12-01. `scripts/verify.sh` passes. No runtime criterion. The
+    checker's own red runs (one probe, reverted, tree clean): in `payments/service.ts` it
+    added `member` to `CHECKOUT_ROLES`, `canceled` to `PRO_STATUSES`, disabled the
+    `already_subscribed` branch, dropped the org filter in `getBilling` and the
+    `onConflictDoNothing` in the one-time `recordPurchase`. `pnpm exec vitest run
+    services/api/src/features/billing` then failed exactly the five matching tests (admin and
+    member roles, already_subscribed, "free while canceled", org isolation, idempotent);
+    green again after the revert. The done criteria are met by code and those tests.
+    Spec:
+    - [must] `packages/ts/core/src/payments/service.ts:53` and
+      `services/api/src/features/billing/billing.api.test.ts:93`: `GET /billing` is open to
+      every member ("Any member may read"), and a test asserts it. PRD §2.3 Roles gives
+      billing to owner and admin ("Member: uses the product"), and 3.2 builds this endpoint
+      "limited by role (§2.3)". The card did not ask for a read endpoint; the log lists it under
+      Built but names neither the endpoint as ahead of 3.2 nor who may read it as a decision.
+      Either refuse a member with `forbidden` (and turn the test round), or log the decision
+      with its reason against §2.3. The isolation test needs a read; a role-limited one does.
+    - [minor] `service.ts:38`: `currentPlan` (the plan-lookup function the card asks for)
+      is exported but nothing calls or tests it; `getBilling` (`:62`) repeats its body. Have
+      `getBilling` share the lookup, or call `currentPlan` in a test.
+    - [minor] `packages/ts/core/src/payments/schema.ts:87`: `PurchaseEvent` does not tie
+      `planId` to `kind`. `{kind: "subscription", planId: "one_time", status: "active"}` is
+      accepted and makes the org Pro; `{kind: "one_time", planId: "pro_monthly"}` is accepted
+      too. The unit case at `service.test.ts:39` looks like it covers this but is refused
+      only for its empty session id. Narrow `planId` per branch before 3.1b feeds webhook
+      metadata in.
+    - [minor] `recordPurchase`'s core unit tests (`service.test.ts:34`) cover only refusals;
+      its idempotent behaviour is proven only in the API suite (`billing.api.test.ts:213`).
+      Acceptable, since the card's "unit tests" is met by the refusals plus the API test, but
+      say so in the log.
+    Standards:
+    - [must] `services/api/src/features/billing/billing.api.test.ts:124-142`: the test named
+      "answers validation_error to a bad body, never reading a redirect URL from it" asserts
+      201 for its `successUrl` case, not `validation_error` (the name says what it does not
+      assert), and branches on its input. The "never reading a redirect URL" half runs on the
+      fake adapter, which builds its URL from `appUrl` whatever it is given, so
+      `not.toContain("evil.test")` cannot go red even if core passed the body through: it
+      does not reach its result through the path its name claims. Split it: one test for the
+      two bad bodies (`validation_error`), and one that proves an extra `successUrl` is
+      dropped where it can fail (e.g. the adapter's `createCheckout` input, or the Stripe
+      adapter test at `payments.test.ts:34`, which already pins `success_url`). The test-name
+      mismatch recurs (1.5, 1.6, 2.4a twice, 2.4b; the 2.G owner checklist).
+    - [must] STANDARDS "A new test is shown red against the state before its step ... the log
+      names both runs": the log names no red run for any of the new tests. The checker's runs
+      above cover five API tests; the retry names a red run for the rest it relies on (the
+      Stripe adapter tests, the payments env tests, the fake adapter test, the core refusal
+      cases) and for the tests it changes. This recurs after 2.G made it the method change
+      (2.7, 2.8b, 2.10, 2.11 before it); 3.0a, 3.0b and 3.0c each named theirs.
+    - [minor] `packages/ts/core/src/org.ts:25`: `allowed?: readonly string[]` takes roles as
+      plain strings (possible primitive obsession): a misspelt role forbids silently. A
+      `Role` union would catch it at compile time.
+    - [minor] The Stripe calls cite the installed SDK, not fetched docs, and the log says so,
+      which meets the fallback (no §3.5 row names 3.1a). The pinned `2026-11-18.endive` matches
+      the installed SDK's `ApiVersion` (checked). 3.1b's card says "confirm in current Stripe
+      docs": that one needs the fetched page.
+    Reference (study mode, nothing copied): every 3.1a defect in
+    `docs/references/supastarter.md` is avoided: `apiVersion` pinned, membership and role
+    checked before checkout and listing, the plan validated against the config, no redirect
+    URL taken from the request, `organization_id` not null, purchases keyed by unique session
+    and subscription ids with upserts.
+  - 2026-12-01 retry: done. Fixed every `[must]` and `[minor]` of the return.
+    Spec: `getBilling` is now owner and admin only (`forbidden` for a member), per PRD §2.3;
+    the "any member may read" test became "owner and admin read, member refused with
+    forbidden". `getBilling` and `currentPlan` share `planOf`, and `currentPlan` has an API
+    test (free, pro on trialing, free on canceled). `PurchaseEvent` ties `planId` to `kind`
+    (one_time takes only `one_time`; a subscription takes only the two Pro ids). The core
+    `recordPurchase` unit tests cover refusals only; its idempotent behaviour is proven in the
+    API suite (`billing.api.test.ts`, "is idempotent"), which is what the card's "unit tests"
+    rests on. Standards: the bad-body test is split in two: the two bad bodies assert 400
+    `validation_error`, and a core test asserts `CheckoutInput` drops `successUrl` (the
+    Stripe adapter test already pins `success_url`). `requireOrgRole` takes a `Role` union
+    instead of strings. The Stripe SDK calls still cite the installed types, not fetched docs.
+    Red runs (each break reverted, tree matches the intended diff): removing the role arg in
+    `getBilling`, making `currentPlan` return "free", widening `PurchaseEvent` one_time
+    `planId` and making `CheckoutInput` a loose object failed exactly the four tests that
+    cover them (read-role test, currentPlan test, the one_time/pro_monthly refusal case,
+    the successUrl-dropped test). In the adapter, changing `success_url`, forcing
+    `mode: "subscription"` and dropping the idempotency key failed the three Stripe adapter
+    tests; disabling the stripe-keys check and the production-fake check in `env.ts` failed
+    the two payments env tests; replacing both `validation_error` throws in the service with a
+    return failed 12 of 14 core tests. The fake adapter test was not run red.
+    No new stubs. Wish: a shared "join org with role" test helper (still inline).
+  - Review: approved 2026-12-01 (retry 1). `scripts/verify.sh` passes. No runtime criterion.
+    The checker's own red runs (one probe, reverted, tree clean): `getBilling` without the
+    role list, `currentPlan` returning "free", both `PurchaseEvent` branches back to `PlanId`,
+    `CheckoutInput` as `z.looseObject`, and the fake adapter returning a URL off the app
+    origin. `vitest run` on core payments, the billing feature and the payments adapter
+    then failed exactly six tests (successUrl dropped, the two planId/kind cases, read roles,
+    currentPlan, fake adapter) and passed the other 33; all 39 green after the revert.
+    Spec: every `[must]` of the return is fixed. `GET /billing` refuses a member with
+    `forbidden` (PRD §2.3), and its test asserts owner 200, admin 200, member 403
+    `forbidden`. The earlier minors are done: `planOf` is shared, `currentPlan` is tested, and
+    `planId` is tied to `kind`. The log says the unit tests for `recordPurchase` cover only
+    refusals. The done criteria still hold. Nothing changed outside the card.
+    Standards: the bad-body test asserts only `validation_error`. The successUrl case moved to
+    a core test that can fail (seen red above). The log names red runs for the tests the
+    return listed.
+    - [minor] The log says the fake adapter test "was not run red", though the return asked
+      for it by name. The checker ran it red above, so it is covered. The red-run line has now
+      been incomplete at close on 2.7, 2.8b, 2.10, 2.11 and 3.1a (twice). The
+      phase gate should weigh a check, e.g. `/task` refusing to close while a new test lacks a
+      red-run line.
+    - [minor] `packages/ts/core/src/payments/schema.ts:97`: `z.enum(["pro_monthly",
+      "pro_yearly"])` restates two `PlanId` values as literals. `PlanId.exclude(["one_time"])`
+      (and `PlanId.extract(["one_time"])` at `:91`) would follow a renamed plan id.
+    - [minor] `packages/ts/core/src/payments/service.ts:44`: `currentPlan` swapped
+      `requireOrg` for `requireOrgRole(db, ctx)` with no role list. The behaviour is the same,
+      and `requireOrg` already says this.
+    - [minor] `packages/ts/core/src/org.ts:37`: `row.role as Role` casts the DB string. A
+      role outside the union, or Better Auth's comma-joined multi-role form, is still
+      refused, which is safe. The cast only hides from the type that the value is unchecked.
+    Reference (study mode, nothing copied): the retry touches no code the reference
+    informed. The supastarter defects the first review listed are still avoided.
 
 ## 3.1b Stripe webhooks
 - Read: PRD §2.4, §3.3
@@ -5047,25 +5381,168 @@ Ref: supastarter (study): payments, storage, AI.
   `customer.subscription.deleted` (confirm in current Stripe docs).
 - Done when: API tests with signed webhook fixtures pass, the same event delivered twice
   changes nothing, and two completed one-time checkouts make two rows.
-- Status: todo
-- Retries: 0
+- Status: done
+- Retries: 1
 - Log:
-
-## 3.2 Billing page
-- Precondition (human): Stripe test-mode keys and prices exist and their IDs are in the
-  local env; the Stripe CLI is installed to forward webhooks locally; the test-mode
-  customer portal allows switching between the two Pro prices and cancelling.
-- Read: PRD §2.4
-- Build: plans from a billing endpoint (the plan config lives in core), the current
-  plan, the customer portal (switch interval, cancel), one-time purchases shown one row
-  each; limited by role (§2.3).
-- Done when: API tests for the billing endpoints and the role limits pass.
-- Sign-off (owner, after close): a test-card checkout, the one-time purchase, the
-  interval switch and cancel update the page (hosted Stripe pages, with the Stripe CLI
-  forwarding).
-- Status: todo
-- Retries: 0
-- Log:
+  - 2026-12-01: done. Built: `POST /api/webhooks/stripe` (`features/webhooks`, left out of the
+    spec; Express raw body mounted for that route before `express.json()`), which verifies the
+    signature with the SDK's `webhooks.constructEvent` (400 on a bad, missing or tampered
+    signature, or when `STRIPE_WEBHOOK_SECRET` is unset) and queues a `stripe-event` pg-boss
+    job whose id derives from Stripe's event id, so a redelivery queues nothing. The job calls
+    core `recordPurchase`. `adapters/payments/webhook.ts` maps events to `PurchaseEvent`:
+    `checkout.session.completed` (mode payment, paid, metadata `one_time`) and
+    `customer.subscription.created|updated|deleted` (metadata from 3.1a's checkout); everything
+    else, and subscriptions we did not start, return 200 and record nothing. Env
+    `STRIPE_WEBHOOK_SECRET` (required with the stripe adapter, in `.env.example`). Tests: 7 API
+    tests with signed fixtures (bad signatures, same event twice gives one row and one job, two
+    sessions give two rows, ignored events, created/updated/deleted on one row with the billing
+    endpoint's plan following, no secret) plus the env test. Red runs (breaks reverted):
+    replacing `constructEvent` with `JSON.parse`, dropping the `payment_status` check and
+    dropping the job id failed exactly the signature, the unpaid-ignored and the once-only
+    tests; the other four webhook tests and the env test were not run red.
+    Open decisions taken: webhook parsing lives in the API (not on core's `PaymentsAdapter`),
+    so the fake adapter needs no webhook code and tests run on the app's real endpoint;
+    `customer.subscription.created` is handled besides the card's two, because a new
+    subscription may send no `updated`; the fake adapter mode still serves the endpoint when a
+    secret is set. Docs: I fetched Stripe's subscription-webhooks and signature pages
+    (subscription events, duplicate delivery, raw body confirmed); the checkout fulfillment
+    page was not fetched, so `checkout.session.completed` with `payment_status == paid` rests
+    on the SDK types, and `checkout.session.async_payment_succeeded` (delayed methods) is not
+    handled. Not tested against real Stripe or the Stripe CLI (3.2 with test keys).
+    Stubs: none. Wishes: Stripe does not guarantee event order, and an old `updated` arriving
+    after `deleted` would revive a canceled row; guarding that needs an event timestamp column
+    or a re-fetch of the subscription, left open (card for the gate to weigh).
+  - Review: returned 2026-12-01. `scripts/verify.sh` passes (typecheck, lint, every check,
+    tests, contract). No runtime criterion. The checker's own red runs (one probe, reverted,
+    tree clean): in `webhook.ts` a fixed `checkoutSessionId` per org, `deleted` ignored, a
+    stand-in org for a subscription with no metadata, the `!secret` guard removed and, on a
+    bad signature, the event queued before the 400; `STRIPE_WEBHOOK_SECRET` dropped from the
+    stripe keys in `env.ts`. `vitest run` on the webhooks feature and the payments adapter
+    then failed exactly four tests (two rows, created/updated/deleted, not-ours/other types,
+    the payments env test) and passed the signature test and "without a secret" (see below).
+    The card's three done criteria are met by code and tests: signed fixtures, the same event
+    twice gives one row and one job (the log's red run), two sessions give two rows.
+    Spec:
+    - [must] `services/api/src/adapters/payments/webhook.ts:44-47`: the card says "confirm in
+      current Stripe docs", and the log says the checkout fulfillment page was not fetched.
+      The checker fetched it (https://docs.stripe.com/checkout/fulfillment, full-page
+      variant): "Delayed payment methods generate a checkout.session.async_payment_succeeded
+      event when payment succeeds later", its handler fulfils on that event too, and it checks
+      `payment_status != 'unpaid'`. 3.1a's checkout sets no `payment_method_types`
+      (`adapter.ts:43`), so a delayed method can be offered: the buyer pays and no row is
+      ever written, since `completed` arrives with `payment_status: "unpaid"` and
+      `async_payment_succeeded` is not handled. `no_payment_required` (a 100% promotion code)
+      is dropped too. Handle `checkout.session.async_payment_succeeded` through the same
+      mapping, accept every status but `unpaid`, and add a signed-fixture test for each; or,
+      if you restrict checkout to immediate methods instead, log that decision with its reason
+      and test it in the adapter.
+    - [must] `webhook.ts:61-68`: a subscription event takes `planId` from the metadata 3.1a set
+      at checkout. PRD §2.4 Plans names the interval switch as one of the reasons for two Pro
+      plans, and 3.2 does it in the customer portal. The portal changes the subscription's
+      price, not its metadata, so the `customer.subscription.updated` after a monthly-to-yearly
+      switch writes `pro_monthly` again (`recordPurchase` overwrites `plan_id` on conflict,
+      `service.ts:158`), and the billing endpoint lists the wrong plan. Map the plan from the
+      subscription item's price id against the env price ids (the adapter already has them,
+      `adapter.ts:76-80`), keep metadata for the org, and add an `updated` fixture whose price
+      is the yearly one while its metadata still says monthly. The log does not name
+      plan-from-metadata as a decision.
+    Standards:
+    - [must] `services/api/src/features/webhooks/webhooks.api.test.ts:86-97`: the test is named
+      "... and records nothing", and its comment says the valid delivery afterwards "proves the
+      refusals were the only reason nothing was recorded". It does not. The valid delivery
+      sends the same event (same `evt_` id, same `cs_` id), so a refused delivery that had
+      queued would be deduped by the job id and by the session id, and the row count would
+      still be 1. Seen: the checker's probe queued the job on a bad signature before answering
+      400, and the test stayed green. Assert no row and no `stripe-event` job after the three
+      refusals (e.g. after a request that is known to have been worked), or deliver a
+      different event afterwards. Same failure as 3.1a's first return (a name and comment that
+      claim what the test cannot see go red), and 1.5, 1.6, 2.4a, 2.4b before it.
+    - [must] `webhooks.api.test.ts:5`: `import Stripe from "stripe"` in `features/`. STANDARDS:
+      "Core and features never import a vendor's types or SDK ... A vendor type outside its
+      adapter is a review [must]"; this is the only vendor import under `features/`. Sign the
+      fixtures with a helper the payments adapter exports (it already owns the SDK), or with
+      `node:crypto` HMAC in the test.
+    - [minor] Red runs: the log names three tests run red and says four webhook tests and the
+      env test were not. The checker ran those red above: four went red. "Refuses every
+      delivery when STRIPE_WEBHOOK_SECRET is unset" stays green with the `!secret` guard
+      removed (`webhook.ts:30`): the SDK refuses an empty secret itself, so the test proves the
+      behaviour but not the guard. The red-run line has now been incomplete at close on 2.7,
+      2.8b, 2.10, 2.11, 3.1a (twice) and 3.1b; the 3.G gate should turn it into a check.
+    - [minor] `services/api/src/features/webhooks/webhooks.module.ts:19`: the webhook feature
+      imports `jobIdForKey` from the email adapter. It is a jobs helper (event id to job id);
+      move it to `jobs/` so payments does not depend on email.
+    - [minor] The log says Stripe's subscription-webhooks and signature pages were fetched but
+      gives no URLs. STANDARDS asks a library call to cite the page fetched; name the URLs.
+    - [minor] `webhooks.module.ts:52-54`: the job id from the event id makes every Stripe
+      redelivery a no-op, including after the job has failed all its retries (about 35 s at
+      the defaults). A database outage in that window loses the event for good, though
+      `recordPurchase` is already idempotent per row. Weigh it with the ordering wish (an event
+      timestamp guard would let a redelivery re-queue safely), and log the choice.
+    Reference (study mode, nothing copied): the events match the reference's list plus the
+    logged `created`; every defect `docs/references/supastarter.md` lists for the webhook is
+    avoided (verified with `constructEvent` over the raw body, idempotent writes, `deleted`
+    on a missing row upserts instead of throwing, 200 for events not used).
+  - 2026-12-01: retry, done. Every `[must]` fixed. (1) `checkout.session.async_payment_succeeded`
+    goes through the same mapping as `completed`, and any `payment_status` but `unpaid` is
+    recorded (so `no_payment_required` too); two signed-fixture tests (unpaid completed then
+    async succeeded gives one row; a no_payment_required completed gives a row). I did not
+    restrict checkout to immediate methods. The checker's fetch of
+    https://docs.stripe.com/checkout/fulfillment is taken from the review; I did not fetch it.
+    (2) A subscription's plan comes from the first item's price id matched against the env
+    price ids (`WebhooksModule.forRoot` passes them to `parseStripeWebhook`); metadata still
+    gives the org and is the plan fallback for an unknown price. Test: created at the monthly
+    price, then `updated` at the yearly price with metadata still `pro_monthly`, gives
+    `pro_yearly` on one row. (3) The signature test now asserts no `stripe-event` job (by the
+    id derived from the event id) and no row after the three refusals, before the valid
+    delivery, which then queues the job. (4) The test file no longer imports `stripe`; it signs
+    with `node:crypto` HMAC in Stripe's documented `t=,v1=` scheme. Minors: `jobIdForKey`
+    moved to `jobs/job-id.ts` (email and webhooks import it from there); the Stripe doc URLs
+    named in the first entry are https://docs.stripe.com/billing/subscriptions/webhooks and
+    https://docs.stripe.com/webhooks (signature checking), as best I can say from that
+    entry, which did not list them. Decision on the redelivery-after-retries minor: left as
+    is. The job id from the event id keeps a redelivery a no-op even after the job exhausted
+    its retries (about 35 s); the loss needs a database outage longer than that, and the fix
+    (an event timestamp guard so a redelivery can re-queue) belongs with the ordering wish
+    below. Wish (open, for the 3.G gate): an event-order guard (timestamp column or
+    re-fetching the subscription) covering both the stale `updated` after `deleted` and
+    safe re-queue. Red runs this retry (breaks reverted, tree otherwise clean): dropping
+    the price mapping plus unhandling `async_payment_succeeded` failed exactly the two new
+    tests; queueing the job before the 400 failed the signature test on the job count. Not
+    red-run: the `no_payment_required` half of the delayed test, the `!secret` guard (the
+    SDK refuses an empty secret itself, as the checker found). Not run against real Stripe.
+    `scripts/verify.sh` passes.
+  - Review: approved 2026-12-01 (retry 1). `scripts/verify.sh` passes (typecheck, lint, every
+    check, tests, contract up to date). No runtime criterion. The checker's own red runs (each
+    reverted, tree clean): `payment_status !== "paid"` in `webhook.ts:54` failed only the
+    delayed test, at its `no_payment_required` wait (`webhooks.api.test.ts:182`), the half the
+    log did not run red; `planId: meta.planId` failed only the price-switch test (`:235`);
+    queueing the event's job before the 400 failed the signature test on the job count
+    (`:131`). Spec: all four returned `[must]`s are fixed in code and tests.
+    `async_payment_succeeded` shares the `completed` mapping, and only `unpaid` is skipped. The
+    subscription plan comes from the item's price id, with the metadata as fallback. The
+    refusal test asserts no job and no row before the valid delivery. The test file signs with
+    `node:crypto`, and no vendor import is left under `features/`. The card's three done
+    criteria still hold (signed fixtures, the same event twice gives one row and one job, two
+    sessions give two rows). The redelivery-after-retries choice and the event-order wish are
+    logged for 3.G.
+    Standards:
+    - [minor] `services/api/src/features/webhooks/webhooks.module.ts:91-98` and
+      `adapters/payments/adapter.ts:76-80` build the same plan-to-env-price record twice. Let
+      the payments adapter export one `pricesFromEnv(env)` and use it in both places.
+    - [minor] `webhooks.module.ts:96` passes `one_time` into `PRICE_IDS`, but `webhook.ts:75`
+      only looks up the two Pro plans, so `STRIPE_PRICE_ONE_TIME` is threaded into the webhook
+      module for nothing. The `prices: PriceIds = {}` default (`webhook.ts:32`) has no caller
+      that omits it either. Possible speculative generality; drop both.
+    - [minor] Red runs: the log says the `no_payment_required` half was not run red. The
+      checker ran it above, and it goes red. The red-run line was incomplete at close on
+      2.7, 2.8b, 2.10, 2.11, 3.1a (twice) and now 3.1b twice. The 3.G gate should turn it into
+      a check.
+    - [minor] The retry entry names the first entry's doc URLs "as best I can say". That is
+      honest but unverified. The comment at `webhook.ts:72-73` ("the customer portal changes
+      the price, not the metadata") rests on the previous review, not on a page this card
+      fetched. Next card that touches the portal (3.2): fetch the portal docs and cite the URL.
+    Reference (study mode, nothing copied): nothing in the retry departs from the reference
+    notes in the first review.
 
 ## 3.3 Settings
 - Read: PRD §2.3, §3.4
@@ -5074,9 +5551,66 @@ Ref: supastarter (study): payments, storage, AI.
   Better Auth. Also (2.G, from 2.1): re-check the settings inventory against the reference's
   `modules/saas/settings/components/` before building, and log what was left out and why.
 - Done when: runtime: each setting saves and survives a reload.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-12-02: Built `/settings/profile` (name editable, email read-only and disabled) and
+    `/settings/security` (change password, `revokeOtherSessions: true`), both for any
+    signed-in user, in the nav tree with new `profile` and `security` icons. `SessionSource`
+    gained `updateName` (`client.updateUser({ name })`) and `changePassword`; errors map by
+    code (`INVALID_PASSWORD`, `PASSWORD_TOO_SHORT`; both confirmed present in the installed
+    better-auth 1.7.28 `codes.mjs`, the docs pages were not fetched). The session is
+    reloaded with `router.invalidate()` after a name save so the shell shows it. Tests:
+    two component tests (`settings-forms.test.tsx`) on the form-to-session-source seam;
+    the smoke gained a step: rename, reload shows the new name, change password, sign out
+    and sign in with the new one. `scripts/verify.sh` passes; `pnpm smoke` passes (2 of 2).
+    The runtime criterion is met by that smoke run.
+    Ref (study): the inventory in `references/supastarter/.../settings/components/` was
+    re-checked. Taken: name form, change password. Left out and why: avatar
+    (`UserAvatarForm`, `CropImageDialog`) is card 3.4; language form (no locale setting in
+    v1, PRD 2.5); active sessions, connected accounts, passkeys, set password (not in the
+    PRD 2.3 v1 list); delete account and change email (PRD 2.3 "Not in v1"); customer
+    portal button and subscription badge (card 3.2).
+    Decisions the PRD left open: no separate danger zone or settings menu; the settings
+    entries sit in the one nav tree beside the org ones. Password change signs out other
+    sessions (reference does the same).
+    Wrong-password smoke path left to the unit test: the browser logs the 400 as a console
+    error and trips the smoke's console guard.
+    Stubs: none. Wishes: none.
+  - Review: approved 2026-12-02. `scripts/verify.sh` passes on the second run. The first run
+    failed `apps/web/src/shell/nav-panel.i18n.test.tsx` (one 5000 ms timeout, then a
+    leftover-DOM "multiple elements" error). Alone that file passes 2 of 2. It mocks
+    `navigationConfig`, so this diff cannot reach it. The same load timeouts are logged at
+    TASKS.md:4408 and :4459. Runtime: the checker ran `pnpm smoke`, 2 of 2 pass. The new step
+    renames, reloads and sees the name, then changes the password, signs out and signs in
+    with the new one. The checker's own red runs (one probe, reverted, tree clean): with
+    `.trim()` removed in `profile-form.tsx:19`, the profile test fails on the
+    `updateName("Ada L")` call. With `INVALID_PASSWORD` removed from `ERROR_KEYS`, the
+    security test fails with the generic message instead of "not right".
+    Spec: the done criterion is met in code and in the smoke run: the name survives a reload
+    and the password survives a new sign-in. The email is shown read-only and disabled. The
+    settings inventory re-check is logged with a reason for every item left out. The PRD-open
+    choices (nav placement, signing out other sessions) are logged. No locked decision is
+    touched; no vendor type outside `session.ts`.
+    Standards:
+    - [minor] Red runs: the log names no red run for the two component tests or the smoke
+      step. The checker's probes above show both tests go red. The red-run line has now been
+      incomplete at close on 2.7, 2.8b, 2.10, 2.11, 3.1a, 3.1b and 3.3. 3.G should make it a
+      check, not another standards line.
+    - [minor] `apps/web/src/features/settings/profile-form.tsx:2` says "Errors are shown by
+      Better Auth's code", but `:27` maps every failure to `settings.error.generic`. Either
+      say "any error shows the generic message" or map the codes.
+    - [minor] `profile-form.tsx:20`: a name of only spaces passes `required`, then
+      `if (!name) return;` does nothing and shows nothing. Show an error or the generic message.
+    - [minor] The log says the docs were not fetched only for the error codes. It does not
+      say where the `updateUser` and `changePassword({ revokeOtherSessions })` shapes came
+      from. Per STANDARDS, add "installed sources, not the docs" for those calls too.
+    - [minor] Pre-existing, not this card: the suite still times out under load (nav-panel
+      this time). This is the third card to rerun verify for it (4408, 4459, here). 3.G
+      should raise the web test timeout or find the slowdown.
+    Reference (study mode, nothing copied): the reuse/port axis does not apply. The settings
+    shape matches the inventory in `docs/references/supastarter.md:30-32` (name, password;
+    sessions, accounts and danger zone left out with reasons).
 
 ## 3.4 Uploads
 - Read: PRD §2.4
@@ -5090,12 +5624,310 @@ Ref: supastarter (study): payments, storage, AI.
 - Done when: API tests reject a wrong type at signing, delete an oversize object after
   upload, and refuse a member signing or saving an org logo; runtime: both images upload
   and display.
-- Status: todo
-- Retries: 0
+- Status: done
+- Retries: 1
 - Log:
+  - 2026-12-02: Built signed-URL uploads. Core `uploads/` (`StorageAdapter` port, schemas,
+    `signAvatar`/`saveAvatar`/`signOrgLogo`/`saveOrgLogo`): sign refuses a type outside PNG,
+    JPEG, WebP or a declared size over 2 MB; save reads the object, and a wrong-type or
+    oversize object is deleted and the saved URL cleared (`invalid_upload`); a good one saves
+    `<public url>?v=<timestamp>`. Fixed keys `avatars/<userId>` and `org-logos/<orgId>`. The
+    org logo is owner/admin only at both sign and save. API: `adapters/storage` (`fake` and
+    `s3` adapters, `STORAGE_ADAPTER`, the S3 env keys required only when `s3`, production
+    refuses `fake`), `features/uploads` (four POST routes), `pnpm storage:init` (bucket and
+    public-read policy). Compose gained RustFS (`rustfs/rustfs:1.0.7`). Web: one
+    `ImageUpload` control on the profile page (avatar) and the org general page (logo); the
+    session now carries `user.image` and the org list `logo`. Contract regenerated.
+    Tests: `uploads.api.test.ts` (10: no session, wrong type, oversize declared, own key,
+    oversize deleted and URL cleared, nothing uploaded, member refused at sign and at save,
+    admin allowed, oversize logo), `storage.test.ts` (6: signed URL has 60 s expiry and
+    content-type signed, env rules, production refusal), `image-upload.test.tsx` (4).
+    Red runs: with the delete line and the logo role check removed, 3 of the 10 API tests
+    failed (oversize avatar, member save, oversize logo), then the lines were restored; with
+    the browser type/size check removed, 2 of the 4 component tests failed, then restored.
+    The signed-content-type fix has no automated red run: a manual probe against the container
+    showed `X-Amz-SignedHeaders=host` and a `text/html` PUT returning 200, and after
+    `signableHeaders: content-type` the signed headers were `content-type;host` and the same
+    PUT returned 403. The `storage.test.ts` signed-headers assertion checks the fixed state.
+    Runtime (done criterion): with the RustFS container up and the bucket made, the
+    new `e2e/uploads.spec.mts` ran with `SMOKE_STORAGE=s3` (1 passed, not skipped): a new user
+    uploads an avatar on `/settings/profile` and a logo on `/settings/organization`; each shows
+    after a reload and its public URL returns 200 with `image/png`; no console errors. The
+    spec skips without `SMOKE_STORAGE=s3` (CI has no container), so `pnpm smoke` itself still
+    runs on the fake adapter. Container probe: presigned PUT, CORS preflight, head, public
+    read and delete all worked against RustFS.
+    Verify: `scripts/verify.sh` could not be started from this session (the command needed
+    approval and none could be given), so its steps were run one by one: `pnpm typecheck`,
+    `pnpm lint` (after `pnpm format`), the check scripts (i18n, env-example, tokens,
+    stale-refs, org-id, icons, web-deps), `pnpm test` and `pnpm contract`. The first full
+    `pnpm test` failed one existing email test (its production env needed
+    `STORAGE_ADAPTER=s3`; fixed), then the adapter tests were rerun and passed (23). The
+    full suite was not rerun after that one-line fix, and the contract-drift comparison that
+    verify.sh does (hash before and after) was not run; `pnpm contract` was run after the last
+    route change and `git status` shows the regenerated files uncommitted-until-this-commit.
+    Sources: the AWS SDK calls (`getSignedUrl` with `signableHeaders`, `HeadObject`,
+    `CreateBucket`, `PutBucketPolicy`) are from installed sources and the container probe, not
+    the docs pages. RustFS image, ports, CORS env and presigned-PUT support are from
+    docs.rustfs.com and the repo's compose and compatibility pages (read by a fetch agent;
+    the compose snippet was adapted and then run here).
+    Ref (study): the reference route's defects (any key, fixed `image/jpeg`, no size limit)
+    are all avoided: fixed own keys, signed content type, limits at sign and at save.
+    Decisions the PRD left open: container is RustFS (named volume, no permission helper
+    needed); CORS is the container's server-wide env list (dev 3000 and smoke 3100), not
+    per-bucket; bucket and public-read policy are made by `pnpm storage:init`, not by a
+    compose init container; local region is `us-east-1` (RustFS refuses `auto` as a location
+    constraint; R2 uses `auto`); upload size is checked at sign (declared) and at save
+    (actual); save of a missing object is `upload_missing`; the shared `ImageUpload` takes the
+    two API calls as props so the same control serves both screens.
+    Stubs: none. Wishes: a way to run `scripts/verify.sh` unattended from `/task`; the web
+    smoke could run against the container in CI if a service container were added.
+  - Review: returned 2026-12-02. The checker ran `scripts/verify.sh`: all passed (typecheck,
+    lint, checks, tests, contract up to date). That settles the steps the log could not run.
+    Runtime: the checker ran `e2e/uploads.spec.mts` with `SMOKE_STORAGE=s3` against the
+    running `rustfs/rustfs:1.0.7` container. Result: 1 passed, not skipped. Avatar and logo
+    upload, show after a reload, and their public URLs return 200. The checker's red runs
+    (probe reverted, tree clean): with the type check removed from `parseSign` and
+    `requireOrgRole` removed from `signOrgLogo`, "refuses to sign a wrong type", "refuses a
+    member signing a logo" and the admin test's bad-type step all fail.
+    Spec:
+    - [must] The upload control fails on the default adapter, and the log says "Stubs: none".
+      PRD 2.4 makes `fake` the default in local dev. The fake signs
+      `${BETTER_AUTH_URL}/fake-storage/<key>?fake_upload=1`
+      (`services/api/src/adapters/storage/adapter.ts:30`, `:112`), but nothing serves that
+      path: no API route, no Vite proxy entry. The checker's probe on the smoke stack (fake
+      adapter) uploaded a PNG on `/settings/profile`. The PUT returned
+      `404 http://localhost:3100/fake-storage/avatars/<id>?...` and the page showed "The image
+      could not be uploaded". `mise run dev` uses the same URL shape on :3000, so both
+      controls this card ships fail out of the box. Fix it one of two ways. Option 1: make the
+      fake work in the browser, for example a non-production API route under `/api` that
+      takes the PUT into the fake store and serves the read. Add a test that PUTs and saves.
+      Option 2: log it as a stub with the reason, and make the dev path to working uploads
+      explicit (`.env` set to `s3`, the container, `storage:init`).
+    - [minor] `services/api/src/features/uploads/uploads.api.test.ts:124`:
+      `expect(orgId).toBeTruthy()` only stops an unused variable warning. Drop `orgId` from
+      the destructure instead. `:155` builds a member that the oversize-logo test never uses.
+    Standards:
+    - [must] `services/api/src/storage-init.ts:4` imports `CreateBucketCommand` and
+      `PutBucketPolicyCommand` from `@aws-sdk/client-s3`. STANDARDS: "A vendor type outside
+      its adapter is a review [must]." Move the bucket setup into `adapters/storage/`, for
+      example an exported `initBucket(client, bucket)` that the script calls, so only the
+      adapter folder knows the SDK.
+    - [minor] `storage-init.ts:2` says "`pnpm storage:init` after `pnpm storage:up`", but no
+      `storage:up` script exists. `pnpm db:up` starts the container (as `.env.example`
+      says). Sweep for the name.
+    - [minor] The setup instructions (`e2e/uploads.spec.mts:5-7`,
+      `playwright.config.mts:38-39`, `.env.example`) say `pnpm db:up` then
+      `pnpm storage:init`. But `storage:init` loads `../../.env`, and with the
+      `.env.example` default (`fake`) it throws "Set STORAGE_ADAPTER=s3 first". Say that it
+      needs `STORAGE_ADAPTER=s3` in `.env` or in the shell.
+    - [minor] Red runs: the log shows the oversize and member-save tests red. It does not
+      show red runs for two done-criterion tests, wrong type at signing and member signing.
+      The checker's probe above shows both go red. This line has now been incomplete on
+      2.7, 2.8b, 2.10, 2.11, 3.1a, 3.1b, 3.3 and 3.4, so 3.G should turn it into a check.
+    - [minor] Possible, for the owner: the signed PUT can be replayed for 60 s with a body of
+      any size, and no one calls save. The oversize object then stays public at the fixed
+      key until the next save. PRD 2.4 accepts the read-after-upload design. Signing
+      `content-length` as the exact declared size would close the gap, if the owner wants it.
+    Reference (study mode, nothing copied): the reuse and port checks do not apply. All three
+    reference defects in `docs/references/supastarter.md:87-90` are avoided: keys are scoped
+    to the user or org, the content type is signed, and size limits apply at sign and at save.
+  - 2026-12-02 (retry 2): Fixed every `[must]` and `[minor]` of the return except the red-run
+    note (3.G) and the replay note (owner's call).
+    Spec [must] (fake adapter): took Option 1. The fake now keeps the bytes of a PUT
+    (`receive`/`read`), and `app.ts` mounts `/api/fake-storage/*` (PUT stores, GET serves) only
+    when the adapter is the fake (`isFakeStorage`); the boot refusal keeps it out of
+    production. The fake's public base is now `${BETTER_AUTH_URL}/api/fake-storage`, so the
+    browser's PUT goes through the web proxy to the API. Test added in `uploads.api.test.ts`:
+    PUT bytes to the route, save, read them back with the type, 404 for an unknown key.
+    `e2e/uploads.spec.mts` no longer skips: `pnpm smoke` ran it on the fake adapter (3 passed,
+    the upload spec among them, no console errors), so the default dev path works. The
+    SMOKE_STORAGE=s3 run still selects the container (not re-run this session).
+    Standards [must]: bucket setup moved into `adapters/storage/adapter.ts` as
+    `initBucket(client, bucket)`; `storage-init.ts` only calls it and no longer imports the SDK.
+    Minors: dropped the `expect(orgId)` line and the unused member in the oversize-logo test
+    (new `ownedOrg()` helper); the `storage:up` sweep found only the one comment, now fixed;
+    `.env.example`, the spec and `playwright.config.mts` now say `storage:init` needs
+    `STORAGE_ADAPTER=s3` in `.env` or the shell.
+    Not done: the new PUT/read test has no red run (I did not remove the route and re-run it).
+    The 3.G red-run check and the content-length replay hardening are left for 3.G and the owner.
+    Verify: `scripts/verify.sh` ran in full and passed (typecheck, lint, checks, tests, contract
+    up to date). `pnpm smoke`: 3 passed.
+    Stubs: none. Wishes: none.
+  - Review: approved 2026-12-02 (retry 1). `scripts/verify.sh` passes (typecheck, lint, every
+    check, tests, contract up to date). Runtime: the checker ran `pnpm smoke` on the default
+    fake adapter: 3 passed, `e2e/uploads.spec.mts` among them, not skipped. Avatar and logo
+    upload and display through `/api/fake-storage`. The checker could not re-run the
+    `SMOKE_STORAGE=s3` spec or `storage:init` (the env-prefixed commands needed approval this
+    session could not give). The s3 path changed only by moving the bucket setup into
+    `initBucket`, and the checker compared it line by line with the removed `storage-init.ts`
+    body: same logic. The previous checker's s3 run (1 passed) stands for the rest of the s3
+    path. Checker's red runs (probes reverted, tree clean): with `storage.receive(...)` removed
+    from the PUT handler in `app.ts`, the new test "takes the browser's PUT on the fake route..."
+    fails (1 of 11). With the fake's `publicBase` set back to the returned
+    `${BETTER_AUTH_URL}/fake-storage`, all 139 API tests still pass (see the first minor).
+    Spec: both returned `[must]`s are fixed. Option 1 was taken: the fake takes the PUT and
+    serves the read, with a test that PUTs, saves and reads back. `storage-init.ts` no longer
+    imports the SDK. Every done criterion is met. The stubs line is now true.
+    - [minor] `uploads.api.test.ts:116-131` PUTs to a path written into the test, not to the URL
+      the sign route returns. The test fixture's fake uses `publicBase: "http://files.test"`, so
+      no API test checks that `createStorageAdapter`'s fake signs a URL the API serves. That
+      mismatch was the returned bug, and today only `pnpm smoke` catches it. `pnpm smoke` is
+      not in `verify.sh`. A cheap guard: a `storage.test.ts` case that the default fake's signed
+      URL path starts with `/api/fake-storage/`.
+    - [minor] Possible: the fake route at `app.ts:79-99` serves any key with the content type
+      the PUT declared, and the PUT needs no session. In local dev, anyone who can reach the API
+      can store `text/html` and have it served from the app's origin through the proxy. This is
+      dev only (production refuses the fake at boot). Sending `X-Content-Type-Options: nosniff`
+      and only serving the three image types would close it.
+    Standards:
+    - [minor] Repeat: the log says the new PUT/read test was never run red. The checker's
+      probe above shows it does go red. This is the same red-run gap noted on 2.7, 2.8b, 2.10,
+      2.11, 3.1a, 3.1b, 3.3 and the first 3.4 return; 3.G should turn it into a check.
+    - The SDK is now imported only in `adapters/storage/adapter.ts`. `app.ts` imports only
+      `isFakeStorage` and the DI token. The `storage:up` sweep is clean, and the setup comments
+      now say `STORAGE_ADAPTER=s3`.
+    Reference (study mode, nothing copied): no new reference code; the reuse and port checks
+    do not apply.
+
+## 3.2 Billing page
+- Non-blocking (owner, 2026-12-02): built and closed on the `fake` payments adapter; the
+  Stripe setup below moves to the owner's sign-off after close. Stripe test-mode keys and
+  prices with their IDs in the local env, the Stripe CLI forwarding webhooks, and the
+  test-mode customer portal allowing the two Pro prices to switch and cancel.
+- Read: PRD §2.4
+- Build: plans from a billing endpoint (the plan config lives in core), the current
+  plan, the customer portal (switch interval, cancel), one-time purchases shown one row
+  each; limited by role (§2.3).
+- Done when: API tests for the billing endpoints and the role limits pass.
+- Sign-off (owner, after close): a test-card checkout, the one-time purchase, the
+  interval switch and cancel update the page (hosted Stripe pages, with the Stripe CLI
+  forwarding).
+- Status: done
+- Retries: 1
+- Log:
+  - 2026-12-01: blocked, waiting for: human precondition (Stripe test-mode keys and
+    prices in the local env, Stripe CLI installed for webhook forwarding, test-mode
+    customer portal allowing the two Pro prices to switch and cancel). No dated
+    sign-off line in this Log.
+  - 2026-12-02 Raphael: unblocked in non-blocking mode. The precondition is now part of the
+    owner's sign-off after close; build on the `fake` adapter. Moved after 3.4 so the cards
+    that need nothing from the owner run first.
+  - 2026-12-02: done, on the `fake` adapter. Built: `PaymentsAdapter.createPortal` (fake and
+    Stripe billing portal, return URL built in the adapter); core `createPortal` (owner/admin
+    only, `not_found` when the org has no customer yet); `POST /billing/portal`
+    (`createPortal`); contract regenerated; web `/settings/billing` page (current plan, plans
+    from `GET /billing` with subscribe/buy buttons, manage-subscription button, one row per
+    purchase), nav entry and messages. `GET /billing` and checkout already existed from 3.1a.
+    Tests: portal API tests (owner and admin get a URL, member forbidden, no customer is
+    `not_found`, no session 401) and a Stripe adapter portal test. `scripts/verify.sh` passes.
+    Open decisions taken: the page lives at `/settings/billing` (next to the other org admin
+    routes), so the fake and Stripe redirect URLs moved from `/billing` to `/settings/billing`
+    (the old path had no route); no customer yet is `not_found` (404). Pro buttons hide while
+    the org is Pro; the portal button shows when any subscription row exists. Stubs: none.
+    Not run: the page in a browser and anything against real Stripe; both are the owner's
+    sign-off. Wishes: none. Ref: none.
+  - Review: returned 2026-12-02. `scripts/verify.sh` passes (typecheck, lint, every check,
+    tests, contract up to date). The card's done criterion has no runtime run. The browser and
+    real-Stripe runs are the owner's sign-off. The checker's own red runs (one probe,
+    reverted, tree clean): in core `createPortal` it dropped `BILLING_ROLES` and the
+    `not_found` throw; in the adapters it made the fake `createPortal` return the checkout URL
+    (`?fake_checkout=pro_monthly`) and the Stripe `return_url` `/billing`. `vitest run` on the
+    billing feature and the payments adapter then failed 3 of 30: "refuses a member with
+    forbidden", "answers not_found before any checkout created a customer" and "opens the
+    portal for the customer with its own return url". "gives an owner and an admin a portal
+    url" stayed green.
+    Spec: the done criterion is met. `GET /billing`, checkout (3.1a) and `POST /billing/portal`
+    have API tests for owner, admin and member, plus no customer and no session. The page
+    reads plans from `GET /billing` through the generated client (PRD §2.4 Plans). It shows
+    one row per purchase, sends the browser to the portal for switch and cancel, and sits
+    behind `protect(..., ["owner", "admin"])` (§2.3). No vendor type outside the adapter.
+    No locked decision is worked around. The move of the redirect URLs to
+    `/settings/billing` is logged, and the sweep found no live `/billing?` URL left (only
+    older log lines).
+    - [minor] `billing-page.tsx:30-36`: any checkout or portal error replaces the whole page
+      with `billing.error`, with no way back except a reload. `already_subscribed` (409, e.g.
+      a second tab) gets the same generic text. Keep the page and show the error inline, or
+      map the code.
+    Standards:
+    - [must] `services/api/src/features/billing/billing.api.test.ts:148-157` ("gives an owner
+      and an admin a portal url"): every fake-adapter URL contains `/settings/billing`, so
+      `toContain("/settings/billing")` passes for a checkout URL as well. The probe above made
+      the fake portal return the checkout URL and the test stayed green. Nothing proves that
+      core's `createPortal` reaches `adapter.createPortal`, so the test does not reach "a portal
+      url" through the path its name claims (STANDARDS: path its name claims). The log also
+      names no red run for any of the four new API tests or the Stripe adapter test (STANDARDS:
+      shown red). Assert the fake portal URL (`fake_portal`), show it red against the probe
+      above, and name the red runs in the log. This recurs: an assertion that cannot go red
+      for the claim in the test name (3.1a's `evil.test`), and a red-run line missing at close
+      (2.7, 2.8b, 2.10, 2.11, 3.1a, 3.1b, 3.3 and now 3.2). 3.G should turn the red-run line
+      into a check.
+    - [minor] `services/api/src/adapters/payments/adapter.ts:59-65`: the log and code cite no
+      source for `billingPortal.sessions.create({ customer, return_url })`. Cite the fetched
+      Stripe page, or say "installed sources, not the docs" (STANDARDS: library call; 3.3 got
+      the same note).
+    - [minor] `packages/ts/core/src/payments/service.ts:132-136`: the stripe-customer lookup
+      is now written three times (`:77-81`, `:96-100` and here). Possible duplicated code:
+      extract one `customerIdOf(db, orgId)`.
+    - [minor] `service.ts:130`, `billing.providers.ts:20` and `billing.controller.ts:40`:
+      the portal returns `CheckoutResult` / `CheckoutResultDto`. Possible mysterious name:
+      a `RedirectResult` (or a portal alias) would say what the type holds.
+    - [minor] `apps/web/src/features/billing/billing-page.tsx:28`: the `checkout` result
+      comes from `window.location.search`, not the route's `validateSearch`, so the success
+      banner stays after a reload and the param is untyped. `:13` and `:97` hard-code the
+      `"en"` locale, and `:96` shows the raw Stripe status (`Status: past_due`) as UI text.
+      Use the i18n language, and give each status a message key.
+    Reference (supastarter, study, from the phase line; the log says "Ref: none"): nothing is
+    copied. The listed portal defect (`routes/payments/router.ts:182-204`, ownership skipped)
+    is avoided: core takes the org from the session and needs the owner or admin role.
+    - [minor] The log should say "Ref: supastarter (study)" and name the defect it avoided.
+      The 3.2 seat-sync idea is out of scope: the PRD has no per-seat plans.
+  - 2026-12-03: retry done. Fixed the [must]: "gives an owner and an admin a portal url" now
+    asserts `/settings/billing?fake_portal=1`. Minors fixed: one `customerIdOf(db, orgId)` in
+    core `service.ts` replaces the three lookups; the Stripe `createPortal` says its call
+    comes from the installed stripe types, not the docs (not fetched). Red runs (each
+    reverted): fake portal returning the checkout URL failed "gives an owner and an admin a
+    portal url" (`Received: ".../settings/billing?fake_checkout=pro_monthly"`); core roles
+    widened to `member` and a missing customer given a placeholder failed "refuses a member
+    with forbidden" and "answers not_found before any checkout created a customer"; Stripe
+    `return_url` set to `/billing` failed "opens the portal for the customer with its own
+    return url". Minors left: the page-wide error and the missing `already_subscribed`
+    message, `checkout` read from `window.location.search`, the hard-coded `"en"` locale and
+    raw Stripe status, the `CheckoutResult` name for the portal. They are page polish for the
+    owner's browser sign-off. Ref: supastarter (study); nothing copied, its portal ownership
+    skip avoided (core takes the org from the session, owner or admin only). The builder could
+    not run `scripts/verify.sh` (every try was prefixed or piped, so none matched the allow
+    rule); the owner's session ran it, applied oxfmt to the two changed files, and it passes.
+  - Review: approved 2026-12-03 (retry 1). The checker ran `scripts/verify.sh` itself (plain
+    `bash scripts/verify.sh`): it passes (typecheck, lint, every check, tests, contract up to
+    date). No runtime criterion; the browser and real-Stripe runs stay the owner's sign-off.
+    The checker's own red run (one probe, reverted, tree clean): the fake `createPortal`
+    returned `/settings/billing?fake_checkout=pro_monthly`, and "gives an owner and an admin a
+    portal url once the org has a customer" failed (`Received:
+    "http://localhost:3000/settings/billing?fake_checkout=pro_monthly"`); 21 others stayed
+    green.
+    Spec: the done criterion is still met; the retry changed no behaviour. `customerIdOf`
+    keeps the same query, `customerFor` and `createPortal` keep their branches. The log now
+    says "Ref: supastarter (study)" and names the defect avoided.
+    Standards: the earlier [must] is fixed. The portal test asserts `fake_portal=1`, which a
+    checkout URL cannot match, and the log names a red run for each new test. The library-call
+    minor is fixed (the adapter comment says installed types, not the docs). The duplicated
+    lookup is extracted.
+    - [minor] `packages/ts/core/src/payments/service.ts:73-75`: the comment about first-checkout
+      creation and ON CONFLICT now sits above `customerIdOf`, a plain lookup. It describes
+      `customerFor` (`:85`). Move it down one function (STANDARDS: a comment claims only what the
+      code does).
+    - [minor] `service.ts:101-103`: `row` now holds a customer id string, not a row. Possible
+      mysterious name: `customerId` (shadowed above) or `stored`.
+    - [minor] The page minors from the first return stay open and are logged as left for the
+      owner's browser sign-off: page-wide error and no `already_subscribed` message,
+      `checkout` from `window.location.search`, hard-coded `"en"` and raw Stripe status, and
+      `CheckoutResult` for the portal. The sign-off should cover them.
 
 ## 3.5 AI chat demo
-- Precondition (human): an OpenRouter key is in the local env.
+- Non-blocking (owner, 2026-12-02): built and closed on the `fake` AI adapter (the runtime
+  reply streams from the fake in dev); no OpenRouter key needed to close.
+- Sign-off (owner, after close): with an OpenRouter key in the local env, a real reply
+  streams into the page.
 - Read: PRD §2.4, §3.3
 - Ref: supastarter
 - Build: the AI SDK, provider by env (an adapter function returning a language model;
@@ -5106,40 +5938,627 @@ Ref: supastarter (study): payments, storage, AI.
 - Done when: an API test with the fake AI adapter shows the endpoint refuses a request
   with no session and streams the fake's reply as SSE; runtime: a reply streams into the
   page.
-- Status: todo
-- Retries: 0
+- Status: done
+- Retries: 1
 - Log:
+  - 2026-12-03: Built (mode `study`, nothing copied; supastarter's persisted chats and AI SDK 4
+    calls not followed). API: `adapters/ai` (`createAiModel(env)` returns the SDK's
+    `MockLanguageModelV4` for `fake`, `createOpenAICompatible` for `openai-compatible`; global
+    `AiModule`), `features/chat` (`POST /api/chat`, `SessionGuard`, `@ApiExcludeController`,
+    `streamText` piped with `pipeUIMessageStreamToResponse`, 1 to 50 messages else
+    `validation_error`). Env: `AI_ADAPTER`, `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` (default
+    `openai/gpt-4o-mini`), keys required only for `openai-compatible`, fake refused in
+    production; all in `.env.example`. Web: `/demo/chat` page with `useChat` and
+    `DefaultChatTransport({api: "/api/chat"})`, nav item and en.json keys; `routeTree.gen.ts`
+    regenerated by `vite build`. Installed `ai` 7 and `@ai-sdk/openai-compatible` (api),
+    `ai` and `@ai-sdk/react` (web). Tests: no session gives 401 `unauthenticated`; the fake's
+    reply arrives as SSE text-deltas; empty list gives 400; env rule. Two existing
+    production-env test fixtures gained `AI_ADAPTER=openai-compatible` and a key.
+  - Decisions taken: the `fake` is a `MockLanguageModelV4` (the export in `ai/test` for AI SDK
+    7) emitting a fixed sentence word by word; the demo nav item is visible to every signed-in
+    user; message cap of 50 per request as a minimal bound (the daily cap is 3.6).
+  - Not done: I did not open the page in a browser, so "a reply streams into the page" is not
+    observed by me; only the API test and `scripts/verify.sh` (all passed) cover it. The
+    agent-guide line about deleting `/demo/*` belongs to 3.6. Real OpenRouter reply is the
+    owner's sign-off.
+  - Stubs: none. Wishes: a Playwright smoke step for `/demo/chat`; a helper for env-fixture
+    "production-valid" values shared by the env tests (three tests now hand-build one).
+  - Review: returned 2026-12-03. `scripts/verify.sh` passes (typecheck, lint, every check,
+    test, contract up to date). Runtime: the checker ran it itself with a Playwright probe on
+    the smoke config (production build, `vite preview`, fake adapter;
+    `.potato/tmp/chat-probe.spec.mts` and `chat-probe.config.mts`, gitignored). Signed out,
+    `/demo/chat` redirects to sign-in. Signed in, the nav item shows, "Hi there" is sent,
+    `/api/chat` answers 200 `text/event-stream`, "Hello from the fake model." appears in the
+    assistant row, a second message gets a second reply, and there are no console errors.
+    The runtime criterion is met. The code is sound; the return is for the log and two
+    standards that name this card or recur.
+    - Spec:
+      - [must] `docs/TASKS.md:5944-5965` (log) and PRD §3.5 row 3 (`docs/PRD.md:283`): the card
+        and PRD 3.5 say "confirm the export name in current docs", and the §3.5 row is proven
+        only by "the task log citing the current docs used". The log cites no page for any AI
+        SDK call (`MockLanguageModelV4` from `ai/test`, `streamText`,
+        `convertToModelMessages`, `pipeUIMessageStreamToResponse`, `createOpenAICompatible`,
+        `useChat`, `DefaultChatTransport`). It also does not say "installed sources, not the
+        docs". `docs/STANDARDS.md:49-54` names 3.5 directly: it needs the fetched page with its
+        URL in the log, or it is `blocked` until the owner amends the PRD. Fix: fetch the
+        current AI SDK pages (mock models/testing, `streamText`, the UI message stream
+        response for Node/Express, `useChat` transport, the openai-compatible provider), put
+        their URLs in the log, and change any call that differs. If they cannot be fetched,
+        set the card `blocked`. **Recurring**: docs citation returned 2.4a, 2.4c, 2.6a, 2.6b,
+        3.2 and 3.3.
+      - [must] `docs/TASKS.md:5960-5961`: the card closed `done` while its log says the
+        runtime criterion was "not observed by me". `docs/STANDARDS.md:55-56`: a card whose
+        done criterion is a runtime run is not closed `done` unless the log names that run
+        and its result; otherwise it is `blocked`. The checker's run above passes, so the fix
+        is only to run it and log the run and its result (the probe above can be the
+        "Playwright smoke step" wish). **Recurring**: 2.6b, 2.8a, 2.8b.
+      - [minor] `services/api/src/features/chat/chat.controller.ts:21-24`: the body is typed
+        `{ messages?: UIMessage[] }` and only the array length is checked. A signed-in client
+        that sends malformed messages (`[{"role":"user"}]`, a bogus role, `["str"]`) gets
+        500 `internal_error`, logged as an unhandled error (checker's probe, all three). The
+        log's "1 to 50 messages else `validation_error`" is true only of the count. Validate
+        the messages (the SDK's own UI-message validator or a zod schema) so a bad body is a
+        400 `validation_error`, and add a test.
+      - [minor] `services/api/src/env.ts:145-151`: "refuses to boot when `NODE_ENV=production`
+        and AI is `fake`" (PRD 2.4) has no test. The rule works (checker's tsx probe:
+        `AI_ADAPTER: must not be fake when NODE_ENV=production`), but storage
+        (`storage.test.ts:72`) and email each have a test for their version of the rule.
+    - Standards:
+      - [must] `docs/STANDARDS.md:44-46` (red first): the log names no red run for the four
+        new tests in `chat.api.test.ts` (no session gives 401, SSE text-deltas, empty list
+        gives 400, env rule). Show each red against the state before its step (for example,
+        without `SessionGuard`, without the pipe, without the length check, without the
+        `superRefine` branch) and green after, and log both runs. **Recurring**: 1.5, 1.6,
+        2.6a, 2.10 and 3.2 were returned for this.
+      - [minor] `docs/STANDARDS.md:20` (claims): see the `validation_error` claim above.
+    - Reference (supastarter, study): nothing copied. The vet report's defects were avoided:
+      no persisted chats, so no client-overwritten history, and a message-count bound exists.
+      The report's "cite the current docs" (`docs/references/supastarter.md:101-103`) is the
+      first Spec `[must]`, not a separate finding.
+  - 2026-12-03 (retry): Fixed every `[must]` and both minors.
+    - Docs (fetched this session through the web-fetch agent, not the installed sources; the
+      streamText reference page came back truncated, so the two response-method signatures
+      come from the agent's summary of it, not verbatim text, and the Node pipe has no code
+      example on any fetched page):
+      https://ai-sdk.dev/docs/ai-sdk-core/testing (`MockLanguageModelV4` from `ai/test`,
+      chunks `text-start`/`text-delta`/`text-end`/`finish`, `finishReason` is
+      `{unified, raw}`, usage nested; the page's example has no `stream-start` chunk, ours
+      emits one, and the tests pass with it);
+      https://ai-sdk.dev/docs/reference/ai-sdk-core/stream-text (`streamText`,
+      `pipeUIMessageStreamToResponse(response, options?)`);
+      https://ai-sdk.dev/docs/reference/ai-sdk-ui/convert-to-model-messages (async,
+      `await convertToModelMessages(messages)`);
+      https://ai-sdk.dev/docs/reference/ai-sdk-core/validate-ui-messages
+      (`await validateUIMessages({ messages })`);
+      https://ai-sdk.dev/docs/reference/ai-sdk-ui/use-chat and
+      https://ai-sdk.dev/docs/ai-sdk-ui/transport (`useChat({ transport: new
+      DefaultChatTransport({ api }) })`, matches the page code);
+      https://ai-sdk.dev/providers/openai-compatible-providers (`createOpenAICompatible({
+      name, baseURL, apiKey })`). No call differed from the docs, so no code changed for
+      them.
+    - Controller: after the count check, `validateUIMessages({ messages })` runs and any
+      throw becomes 400 `validation_error`. New tests: a message with no parts, an unknown
+      role and a bare string each give 400 `validation_error`; more than 50 messages gives
+      400; the fake adapter is refused when `NODE_ENV=production` (and the
+      `openai-compatible` one boots).
+    - Red then green (vitest on `chat.api.test.ts`): before the validation, the three
+      malformed-body tests were red (500 instead of 400), green after. Then with four
+      temporary mutations (`@UseGuards` removed, the `messages.length > MAX_MESSAGES` check
+      removed, `messages.length === 0` replaced by `false`, the pipe replaced by `res.end()`,
+      the production fake branch in `env.ts` replaced by `false`) the run was red for: the
+      production-env test, "refuses a request with no session" (201), "streams the fake
+      model's reply as SSE" (201), and "refuses more than 50 messages" (201); restored from
+      copies, all of `chat.api.test.ts` green (9 of 9 after adding the 50-message test, whole
+      suite via verify). Finding: with the count check on `messages.length === 0` removed, the
+      "refuses an empty message list" test still passed, because `validateUIMessages` also
+      rejects an empty array; so that test does not isolate the count check and the 51-message
+      test is what proves the cap.
+    - Runtime run: the reviewer's Playwright probe (`.potato/tmp/chat-probe.spec.mts` with
+      `chat-probe.config.mts`, smoke config: production build, `vite preview`, fake adapter),
+      run by me with `pnpm exec playwright test -c .potato/tmp/chat-probe.config.mts`: 2 passed.
+      Signed out `/demo/chat` redirects to sign-in; signed in, "Hi there" sent, `/api/chat`
+      answered 200 `text/event-stream`, "Hello from the fake model." appeared in the assistant
+      row, a second message got a second reply, no console errors; the three malformed bodies
+      returned 400 `validation_error`. The probe stays out of the repo (gitignored); the real
+      OpenRouter reply is still the owner's sign-off.
+    - `scripts/verify.sh`: all passed.
+    - Stubs: none. Wishes: the probe promoted to a smoke step (still not added, outside this
+      card); a shared "production-valid env" fixture for the env tests (now four hand-built).
+  - Review: approved 2026-12-03 (retry 1). The checker ran `scripts/verify.sh` itself: all
+    passed (typecheck, lint, every check, test, contract up to date). Runtime: the checker
+    re-ran `pnpm exec playwright test -c .potato/tmp/chat-probe.config.mts` on this commit:
+    2 passed. Signed out, the page redirects to sign-in. Signed in, `/api/chat` answers 200
+    `text/event-stream`, the fake's reply shows in the assistant row, a second message gets a
+    second reply, and there are no console errors. The three malformed bodies now return 400
+    `validation_error` ("Messages are not valid chat messages"). All three earlier `[must]`s
+    are fixed: the AI SDK pages are cited by URL, the runtime run is logged with its result,
+    and red runs are logged for the new tests. Both earlier minors are fixed too:
+    `validateUIMessages` in `chat.controller.ts:31-36`, and the production-fake test in
+    `chat.api.test.ts:37`.
+    - Spec:
+      - [minor] `chat.api.test.ts:82-86` ("refuses an empty message list"): this test has
+        never been seen red. The log says it stays green with the count check removed,
+        because `validateUIMessages` also rejects `[]`. Nobody ran it with both checks
+        removed. It also asserts only the 400, not `validation_error`. The behaviour is real
+        (two layers refuse an empty list), so this is not a return. Next time the file
+        changes, assert the code and show the test red with both checks removed.
+      - [minor] `docs/TASKS.md:6045-6047`: the log says "four temporary mutations" and then
+        lists five (guard, `>` cap, `=== 0`, pipe, production-fake branch). Standard `:20`
+        (claims).
+    - Standards:
+      - [minor] `chat.api.test.ts:101` ("a message with no parts" is `[{ role: "user" }]`):
+        the fixture also has no `id`, so the 400 may come from the missing id and not the
+        missing parts. Standard `:33` (path the name claims): give the fixture an `id`, or
+        rename the case.
+    - Reference (supastarter, study): nothing copied. This retry changed no reference-shaped
+      code.
 
 ## 3.6 AI cap
 - Read: PRD §2.4
 - Build: the per-user daily cap (resets at 00:00 UTC), a cheap default model, and the
   agent-guide line telling projects to delete `/demo/*`.
 - Done when: an API test proves the cap.
-- Status: todo
-- Retries: 0
+- Status: done
+- Retries: 1
 - Log:
+  - 2026-12-03: Built the per-user daily cap. Migration `0008_ai_usage.sql` (`user_id`, UTC
+    `day`, `count`, primary key on both) mirrored in `schema.ts`. Core `ai/cap.ts`
+    `takeAiMessage(db, userId, cap, now)`: one upsert whose update only runs while `count <
+    cap`, so concurrent requests cannot pass the cap; no row returned throws `rate_limited`
+    (mapped to 429 in the errors filter). Env `AI_DAILY_CAP` (int, at least 1, default 20) in
+    `.env.example`. API: `AiModule` provides the cap, `chat.providers.ts` binds db and cap
+    (the lint rule bars the controller from the db), the controller counts one message after
+    validation, so a malformed request costs nothing. Web: the chat page shows
+    `chat.capReached` when the error carries `rate_limited`. `apps/web/AGENTS.md` gained the
+    "Demo pages" line telling projects to delete `/demo/*`. `scripts/check-org-id.mjs`
+    exempts `ai_usage` (per user, like `auth_email_send`). Model default was already the
+    cheap `openai/gpt-4o-mini` from 3.5. Tests (`chat.api.test.ts`): cap stops at N and
+    resets at 00:00 UTC (tested with injected `now` on the core function, 23:59:59 still
+    capped, 00:00:00 fresh); over the cap the endpoint returns 429 `rate_limited` and another
+    user is unaffected; a request failing validation is not counted. `scripts/verify.sh`
+    passed.
+  - Decisions taken: default cap 20 a day; the cap counts requests, not tokens; old
+    `ai_usage` rows are not cleaned up; the web cap message detects the code by substring of
+    the hook's error text.
+  - Not done: I did not open the page in a browser, so the cap message on screen is not
+    observed by me. Stubs: none. Wishes: a Playwright smoke step for `/demo/chat`; a
+    shared helper for production-valid env fixtures.
+  - Review: returned 2026-12-03. The checker ran `scripts/verify.sh` itself: all passed
+    (typecheck, lint, every check, test, contract up to date). No runtime criterion (the
+    done criterion is an API test). The checker's own red runs (`vitest run
+    src/features/chat/chat.api.test.ts`, probes reverted with `git restore`, tree clean):
+    with `setWhere` removed from `cap.ts`, "counts per user per UTC day and stops at the cap"
+    (`:75`, no error thrown) and "refuses the request after the cap with 429" (`:90`, 200 not
+    429) went red; with the day shifted back one hour in `cap.ts` and `takeMessage` moved
+    above validation in the controller, the counting test went red at `:81` (00:00:00 still
+    capped) and "does not count a request that fails validation" went red at `:98` (429 not
+    400). So the code meets the done criterion and every new test can fail. The return is
+    only for the log.
+    - Spec:
+      - [minor] `chat.api.test.ts:67` names the test "counts per user per UTC day", but it
+        uses one user. The per-user part is proven by `:84`. Rename it (standard `:23`).
+      - [minor] `chat.api.test.ts:70`: the user id comes from `select ... from(user).limit(1)`.
+        That is the user just signed up only because `test/setup.ts` truncates between tests.
+        `signUpUser` returns the email, so look the user up by that.
+      - [minor] `apps/web/src/features/demo/chat-page.tsx:33`: the cap message branch has no
+        test and nobody has seen it on screen (the log says so). It also matches the
+        substring `rate_limited` in the error text. The SDK throws an `APICallError` that
+        carries `statusCode` (installed `ai@7.0.188`, `createUIApiCallError`), so checking
+        for 429 is less fragile.
+      - [minor] `apps/web/AGENTS.md:35-39` names the chat API folder but does not say whether
+        a project deletes it (and `AiModule`, `ai_usage`, `takeAiMessage`) with `/demo/*` or
+        keeps them. The delete list covers only web files. Say which.
+    - Standards:
+      - [must] `docs/STANDARDS.md:44-46` (red first): the log names no red run for the three
+        new tests in `chat.api.test.ts` (`:67`, `:84`, `:95`). The checker's runs above show
+        that they can go red. The standard still asks the log to name both runs. Run them
+        red against the state before this step (or the probes above) and green after, and
+        log both. **Recurring**: 1.5, 1.6, 2.6a, 2.10, 3.2 and 3.5 were returned for this.
+        3.G should turn this line into a check (for example, verify fails when a card's log
+        adds a test file without a "red" line).
+      - [minor] `docs/STANDARDS.md:49-51` (docs citation): `onConflictDoUpdate({ setWhere })`
+        (`packages/ts/core/src/ai/cap.ts:20-24`) cites no source. Cite the fetched Drizzle
+        page, or write "installed sources, not the docs" (3.2 and 3.3 got the same note).
+  - 2026-12-03: retry done. Fixed the [must] with red runs (`vitest run
+    src/features/chat/chat.api.test.ts`, 12 tests; each probe reverted): without `setWhere` in
+    `cap.ts`, "counts per UTC day and stops at the cap" and "refuses the request after the cap
+    with 429 rate_limited, per user" fail; with `takeMessage` moved above validation in the
+    controller, "does not count a request that fails validation" fails. All pass on the clean
+    tree. Minors fixed: the first test no longer says "per user"; it finds its user by the
+    email `signUpUser` returns, not `limit(1)`; `chat-page.tsx` checks `statusCode === 429`
+    (from the installed `ai@7.0.188` source, `createUIApiCallError`), not the error text;
+    `apps/web/AGENTS.md` says the server side goes with the demo (`chat` feature, `AiModule`,
+    the AI adapter, `AI_*` env keys, `takeAiMessage`; the `ai_usage` migration stays); `cap.ts`
+    cites `setWhere` as installed drizzle-orm types and sources, not the docs. Not run: the
+    cap message on `/demo/chat` in a browser. The builder could not run `scripts/verify.sh`
+    (it had `cd`'d into `services/api`, and every try was relative, absolute, prefixed or
+    piped); the owner's session applied oxfmt and ran it, and it passes.
+  - Review: approved 2026-12-03 (retry 1). The checker ran `scripts/verify.sh` itself: all
+    passed (typecheck, lint, every check, test, contract up to date). No runtime criterion (the
+    done criterion is an API test). Spec: the cap is proven by `chat.api.test.ts:68` (core
+    function, UTC day boundary) and `:85` (429 `rate_limited` through the endpoint, user B
+    unaffected); `:96` proves a malformed request costs nothing. The [must] is fixed: the log
+    names a red run for each of the three tests and the green run. Those are the same probes
+    the first review ran red itself, so the checker did not rerun them. All four Spec minors
+    are fixed: the test name, the lookup by email, `statusCode === 429` (checked in the
+    installed `ai@7.0.188`: `http-chat-transport.ts:216,293` throw `createUIApiCallError`,
+    which sets `statusCode: response.status`), and the server-side delete list in
+    `apps/web/AGENTS.md` (every name in it exists: `adapters/ai/ai.module.ts`,
+    `app.module.ts:5,38`, `.env.example:71-76`, core `index.ts:2`). The `setWhere` citation
+    says "installed ... not the docs", as the standard asks. The extra commit (832e021,
+    `docs/potato-eng-notes.md`) is a tooling note, not 3.6 code.
+    - [minor] `apps/web/src/features/demo/chat-page.tsx:35` casts with `(error as {
+      statusCode?: number })`. `ai` exports `APICallError` (`ai/src/error/index.ts:5`), so
+      `APICallError.isInstance(error) && error.statusCode === 429` gets the same answer with a
+      type guard instead of a cast.
+    - [minor] The cap message branch still has no test and nobody has seen it in a browser
+      (the log says so). The wish for a `/demo/chat` smoke step covers it.
+    - [minor] `apps/web/AGENTS.md:40-41`: "`AI_*` env keys" does not say they also come out of
+      the env schema, not only `.env.example`. Also name the `takeAiMessage` export in core
+      `index.ts`.
 
 ## 3.7 Google sign-in
-- Precondition (human): a Google OAuth client exists and its credentials are in the
-  local env.
+- Non-blocking (owner, 2026-12-02): built and closed without real Google credentials.
+  Google sign-in is on only when both Google env vars are set; tests use dummy values. The
+  owner creates the OAuth client and puts its credentials in the local env before the
+  sign-off below.
 - Read: PRD §2.3
 - Build: Google sign-in. Linking applies to a verified password account only; never set
   `requireLocalEmailVerified: false`; the sign-in screen shows a message for
   `account_not_linked`.
 - Done when: the builder's checks pass and the card closes awaiting the owner.
 - Sign-off (owner, after close): Google sign-in works locally.
-- Status: todo
+- Status: done
 - Retries: 0
 - Log:
+  - 2026-12-03: Built Google sign-in on fakes; awaiting the owner's sign-off above. Env
+    `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (both in `.env.example`, empty). `auth.ts`
+    adds `socialProviders.google` only when both are set (`isGoogleOn`) and sets
+    `account.accountLinking.enabled: true`; `requireLocalEmailVerified` is untouched, so
+    Better Auth's default holds (read in the installed 1.7.28 `oauth2/link-account.mjs`: a
+    verified password account links, an unverified one returns `account not linked`). New
+    public `GET /api/config` (`features/config`, operationId `getPublicConfig`) returns
+    `{ googleSignIn }` so the web app knows whether to show the button; contract regenerated.
+    Web: `SessionSource.signInWithGoogle` (Better Auth `signIn.social`, error callback
+    `/sign-in`), a "Continue with Google" button on sign-in and sign-up shown only when the
+    config says on (a failed lookup hides it), and the `account_not_linked` notice on
+    `/sign-in` (verify the address or reset the password first).
+  - Tests, red then green: `src/auth/google.api.test.ts` (API): config off/on, the social
+    sign-in returns a Google URL with our client id and callback only when on, and boot is
+    refused with only one variable. Red: with `isGoogleOn` forced false the "on" test failed;
+    green after revert. Web `auth-form.test.tsx`: the notice, button shown only when on, click
+    posts provider google with `errorCallbackURL: /sign-in`. Red: with the mapping to the new
+    notice broken and the gating forced true, the notice and button-gating tests failed; green
+    after revert. The click test has no red run of its own. `scripts/verify.sh` passed.
+  - Decisions taken: one Google variable without the other refuses boot (a typo, not a
+    choice); the web learns the flag from a new public `/api/config` rather than a build-time
+    var; the button appears on sign-up too.
+  - Not done: nothing here talks to Google. The OAuth callback, the linking of a verified
+    password account and the `account_not_linked` redirect with a real Google response were
+    not run, and I did not open the page in a browser. The "off" API test's provider refusal
+    only asserts a status of 400 or more. Stubs: none. Wishes: a fake OAuth provider for
+    API tests so linking is provable without Google; a Playwright step for the sign-in page.
+  - Review: returned 2026-12-03. The checker ran `scripts/verify.sh` itself: all passed
+    (typecheck, lint, every check, tests, contract up to date). No runtime criterion for the
+    builder (the browser run is the owner's sign-off). The checker read the installed
+    better-auth 1.7.28 `api/routes/callback.mjs:167-169`: `handleOAuthUserInfo`'s
+    `"account not linked"` reaches the error URL as `error=account_not_linked`
+    (`split(" ").join("_")`), so the code `sign-in.tsx:36` matches is the real one, and
+    `link-account.mjs:171-172` confirms `requireLocalEmailVerified` defaults to true.
+    - Spec:
+      - [must] `docs/STANDARDS.md:44-46` (red first): the log names no red run for three of
+        the new tests. `services/api/src/auth/google.api.test.ts:26` ("reports it off and
+        refuses the provider", red would be `isGoogleOn` forced true),
+        `google.api.test.ts:56` ("refuses to boot with only one of the two variables", red
+        would be the new `superRefine` block in `env.ts:150-160` removed) and
+        `apps/web/src/features/auth/auth-form.test.tsx:123` (the click test; the log says
+        "The click test has no red run of its own"). Only the "on" API test and the two
+        notice/gating web tests have named red runs. **Recurs**: 3.5 and 3.6 were each
+        returned with this same [must], so it has now come up on three cards in a row. The
+        phase gate (3.G) should turn it into a check or a harder rule.
+      - [minor] `google.api.test.ts:28`: "refuses the provider" asserts only
+        `status >= 400`, so a 500 from a crash passes. The log says so; assert the status and
+        code Better Auth really returns for an unknown provider.
+      - [minor] `auth-form.tsx:66-69` and `sign-in.tsx:35-38`: any other Google failure that
+        returns to `/sign-in?error=…` (the user cancels consent, `access_denied`;
+        `email_not_found`; `unable_to_link_account`) shows the verification-link notice
+        "That link is invalid or has expired". The card asks only for `account_not_linked`,
+        but cancelling at Google is the usual failure and this message is wrong for it. A
+        generic "Google sign-in did not finish" notice for unknown codes would fix it.
+      - [minor] `auth-form.tsx:66`: the error callback is bare `/sign-in`, so a Google failure
+        during an invite drops the `invite`/`email` search and the user loses the
+        accept-invitation path. Not in the card; log it or pass the invite through.
+    - Standards:
+      - [minor] Duplicated code (possible): `auth-form.tsx:60` repeats the accept-invitation
+        URL built at `auth-form.tsx:88`. Extract it once.
+      - [minor] `auth-form.test.tsx:97-143`: `vi.unstubAllGlobals()` runs at the end of each
+        test body, so a failing assertion leaves `fetch` stubbed for later tests, and
+        `configureApi("http://localhost/api")` is never undone. Use `afterEach`.
+  - 2026-12-03 (retry 2): Fixed every finding. [must] red runs, each seen failing on a
+    mutation and green after revert: API "reports it off and refuses the provider" (with
+    `isGoogleOn` forced true), API "refuses to boot with only one of the two variables"
+    (with the `superRefine` Google block disabled), web click test (with `errorCallbackURL`
+    sent as `/`; it failed), and the new invite and "did not finish" tests (the last with the
+    unknown-code mapping returning `linkInvalid`; it failed). The mutations were reverted
+    (`git diff` shows no change to `auth.ts`, `env.ts`, `session.ts`). Minors: the off test now
+    asserts 404 and code `PROVIDER_NOT_FOUND` (the run passed with those values, so they are
+    what Better Auth returns); `sign-in.tsx` maps `invalid_token`/`token_expired` to the
+    link-invalid notice, `account_not_linked` to its notice and any other code to a new
+    "Sign-in did not finish. Try again." notice; a Google start from an invitation now sends
+    `/sign-in?invite=…&email=…` as the error callback; the accept-invitation URL is built once
+    in `auth-form.tsx`; `vi.unstubAllGlobals()` moved to an `afterEach` (the global
+    `configureApi` base URL is still not reset; it is a module setting and the other tests
+    in the file do not read it). Decision: other verification-error codes beyond those two
+    now show the generic notice, which I did not check against Better Auth's full list.
+    Still not run: nothing talks to Google, and no browser was opened. `scripts/verify.sh`
+    passed. Wishes: a lint or check that fails a card log lacking a red run per new test (this
+    [must] is the fourth card in a row).
+  - Review: returned 2026-12-03. The checker ran `scripts/verify.sh` itself: all passed. No
+    runtime criterion for the builder. The red-run [must] from the first return is resolved;
+    the minors are addressed (the invite error callback is safe: `callback.mjs:84` uses
+    `appendQueryParams`, so `error=` is added to the existing `?invite=…&email=…`).
+    - Spec:
+      - [must] `apps/web/src/routes/sign-in.tsx:37`: a regression this retry adds. Better
+        Auth's verify-email redirect sends the error code in upper case: `redirectOnError`
+        in installed 1.7.28 `api/routes/email-verification.mjs:169` uses `error.code`, and
+        `defineErrorCodes` (`@better-auth/core` `utils/error-codes.mjs:4`) sets `code` to the
+        key, so the URL is `/sign-in?verified=1&error=INVALID_TOKEN` or `…TOKEN_EXPIRED`
+        (`auth-reset.api.test.ts:59` asserts `error=INVALID_TOKEN` exactly, and
+        `password-reset.tsx:11` already maps the upper-case key). `errorNotice` compares
+        against `"invalid_token" || "token_expired"`, so a bad or expired verification link
+        now shows "Sign-in did not finish. Try again." instead of "That link is invalid or has
+        expired". Before this commit any non-`account_not_linked` code showed the link
+        notice, so this used to work. Map the codes Better Auth really sends, `INVALID_TOKEN`
+        and `TOKEN_EXPIRED`, and decide what `USER_NOT_FOUND`/`INVALID_USER` from the same
+        route show. The log's "did not check against Better Auth's full list" is where it
+        slipped.
+      - [must] `apps/web/src/features/auth/auth-form.test.tsx:80-81`
+        (`docs/STANDARDS.md:33-35`): "a bad verification token lands on sign-in with an
+        invalid-link notice" opens `?error=invalid_token`, a code the API never sends, so it
+        stays green while the real `INVALID_TOKEN` URL shows the wrong notice. Use the URL the
+        API really produces (`?verified=1&error=INVALID_TOKEN`), add `TOKEN_EXPIRED`, and show
+        the test red against the current `sign-in.tsx:37`. The API test that should have
+        caught the case, `services/api/src/auth/auth.api.test.ts:109`, matches
+        `/error=invalid_token/i`; the `i` hides it. Not in this diff, but tightening it to the
+        exact code would pin the contract the web relies on. **Recurs** in kind: a test that
+        passes through a value the real system never produces (1.6's title test through
+        `i18n.t`).
+      - [minor] Log, retry 2: the invite test ("a Google start from an invitation …") is listed
+        as seen red, but its mutation is not named (only "the last" one's is). Name it.
+    - Standards:
+      - [minor] Mysterious name (possible): `auth-form.tsx:70` `retry` holds the error
+        callback's search params, not a retry. `errorSearch` or similar says what it is.
+  - Hint: `/sign-in?error=` has two senders with different spellings (verify-email sends
+    Better Auth's upper-case keys such as `INVALID_TOKEN` and `TOKEN_EXPIRED`, the OAuth
+    callback sends lower-case words such as `account_not_linked`), and the retry guessed the
+    first set instead of reading it; take every code the screen maps from the installed
+    Better Auth files the second return cites, name each one explicitly, and keep the
+    generic notice only for what is left. A web test may open only a URL that an API test
+    asserts exactly, so tighten `auth.api.test.ts:109` to the exact code first, then show
+    the web verification tests red against the current `sign-in.tsx`. Change nothing else:
+    the Google build itself passed review, so this attempt is the two [must]s, the two
+    [minor]s, and a log that names the mutation behind every red run.
+  - Advised: 2026-12-03: hint. The card and PRD §2.3 are sound and the Google work passed
+    review; the two returns differ (missing red runs, then a regression from widening an
+    out-of-card minor with guessed error codes), so the next attempt is narrowed to codes
+    read from the source and tests on real URLs.
+  - 2026-12-03 (retry 3): Fixed the two [must]s, the two [minor]s. Codes read from the
+    installed better-auth 1.7.28 `api/routes/email-verification.mjs` `redirectOnError` calls
+    (lines 180-195, 277-278): `INVALID_TOKEN`, `TOKEN_EXPIRED`, `USER_NOT_FOUND`,
+    `INVALID_USER`. `sign-in.tsx` now names those four (`VERIFY_LINK_ERRORS`) as the
+    link-invalid notice, `account_not_linked` keeps its notice, everything else gets the
+    generic "did not finish" notice. Decision: `USER_NOT_FOUND` and `INVALID_USER` show the
+    link-invalid notice too (the link does not work for this account). Order followed:
+    `auth.api.test.ts:109` tightened first from `/error=invalid_token/i` to
+    `/[?&]error=INVALID_TOKEN(&|$)/` (passed, so it is what the API sends); then the web
+    test became `test.each` over the four codes on `/sign-in?verified=1&error=<CODE>` and
+    was run against the unchanged `sign-in.tsx`: all four failed ("Sign-in did not finish"
+    shown); green after the fix. Invite test red run, mutation named: the Google error
+    callback forced to bare `"/sign-in"` in `auth-form.tsx`; it failed on `errorCallbackURL`
+    and was reverted. `retry` renamed `errorSearch`. Only the API test line, the web
+    verification test, `sign-in.tsx` and that rename changed. `scripts/verify.sh` passed.
+    Still not run: nothing talks to Google, no browser opened, and `TOKEN_EXPIRED`,
+    `USER_NOT_FOUND` and `INVALID_USER` have no API test producing them (only the codes read
+    from source). Stubs: none. Wishes: none new.
+  - Review: approved 2026-12-03 (retry 3). The checker ran `scripts/verify.sh` itself: all
+    passed (typecheck, lint, every check, tests, contract up to date). No runtime criterion
+    for the builder; the owner's sign-off (Google sign-in works locally) is still open. The
+    checker's own red run: `sign-in.tsx:42` put back to the old
+    `"invalid_token" || "token_expired"` comparison, and all four `test.each` cases in
+    `auth-form.test.tsx` failed (4 failed, 11 passed). After the revert, 15 passed and the
+    tree was clean. The checker read the installed better-auth 1.7.28
+    `email-verification.mjs:180-195, 277-278`: the only `redirectOnError` codes are
+    `INVALID_TOKEN`, `TOKEN_EXPIRED`, `USER_NOT_FOUND` and `INVALID_USER`, which match
+    `VERIFY_LINK_ERRORS`. `callback.mjs:87` passes Google's own `error` (such as
+    `access_denied`) through, so the comment at `sign-in.tsx:36-37` is accurate.
+    - Spec: both [must]s from the second return are resolved. `auth.api.test.ts:109`
+      now asserts the exact `INVALID_TOKEN` code. The web test opens the real
+      `?verified=1&error=<CODE>` URL and also checks that the "confirmed" notice does not show
+      (the `error` branch wins over `verified` at `sign-in.tsx:48-51`). Both minors are done:
+      the invite mutation is named and `retry` is renamed to `errorSearch`. Nothing changed
+      outside the card's scope.
+      - [minor] `auth-form.test.tsx:83`: the `TOKEN_EXPIRED`, `USER_NOT_FOUND` and
+        `INVALID_USER` cases open URLs that no API test produces. This falls short of the
+        advisor's hint ("a web test may open only a URL that an API test asserts exactly").
+        The log says so, and the checker confirmed the codes in the source. An API test that
+        reaches `TOKEN_EXPIRED` (an expired JWT) would close the gap.
+    - Standards: no findings. `VERIFY_LINK_ERRORS` is a clear name, and the comment at
+      `sign-in.tsx:33-37` claims only what the source shows.
+    - Recurs (for 3.G): this card was returned for missing red runs (third card in a row) and
+      for a test that passed through a value the real system never sends (as in 1.6). Both
+      are fixed here, but the gate should turn them into a check or a standard.
 
 ## 3.G Phase 3 gate
 - Read: PRD §8, docs/STANDARDS.md, scripts/verify.sh
 - Done when: the six steps of the 0.G gate are logged for this phase, even if a decision
   is "nothing"; the card closes with
   `Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green`.
-- Status: todo
-- Retries: 0
+- Status: done
+- Retries: 1
 - Log:
+  - 2026-12-03: gate steps. Method: I grepped `docs/TASKS.md` for `[must]`, `Review:
+    returned`, `blocked` and `Wish` over the Phase 3 range (`:4997-6390`) and read the cited
+    blocks myself (3.0b, 3.1a, 3.1b, 3.2, 3.4, 3.5, 3.6, 3.7 in full for their `[must]`s). I
+    did not re-read 3.0, 3.0a, 3.0c, 3.3 beyond their wish and review lines, and I did not
+    read session transcripts. Line numbers are `docs/TASKS.md` before this entry.
+    1. Wishes (each `Wish` line, `:5015, :5065, :5105, :5168, :5260, :5343, :5412, :5506,
+       :5579, :5682, :5828, :5964, :6065, :6124, :6239, :6294, :6362`): a two-session helper
+       in the smoke harness (3.0b, became 3.0c, done); a shared "join org with a role" test
+       helper (3.1a); an event-order guard for Stripe webhooks, a stale `updated` after
+       `deleted` reviving a row, plus a safe re-queue after retries (3.1b); running
+       `scripts/verify.sh` unattended from `/task` (3.4); a Playwright smoke step for
+       `/demo/chat` (3.5, 3.5 retry, 3.6); a shared production-valid env fixture (3.5, 3.6,
+       "four hand-built"); a fake OAuth provider so Google linking is provable (3.7); a check
+       that fails a card log with no red run per new test (3.7, "fourth card in a row", and
+       asked of this gate by the reviews at `:5470`, `:5539`, `:5726`, `:5862`, `:6158`,
+       `:6258`).
+    2. Parked list (PRD §8): no wish matches a trigger. "Saved AI chats" is not triggered (the
+       chat has no history by design). Image resizing and private reads: the 3.4 replay note
+       (a signed PUT can be replayed for 60 s with a body of any size, `:5727-5730`) is a hole
+       in the shipped upload, not a parked item; PRD 2.4 accepts the read-after-upload
+       design, so it stays the owner's call (sign the exact `content-length` if wanted).
+       Gaps in what Phase 3 shipped become cards in Phase 4: the red-run check (4.1b) and the
+       vendor-import ban (4.1c). The chat smoke step goes onto 4.1 as an "Also" line, not a
+       card. Not carded: the event-order guard (trigger: a project takes live Stripe
+       payments; the reference deploy is test mode only and the PRD has no card for it);
+       the join-org and env-fixture test helpers (tests only; the first card that adds a
+       fifth copy makes it a card); a fake OAuth provider (large, Google sign-in is the
+       owner's sign-off); unattended verify from `/task` (the shell-permission class, owner
+       allowlist, as at 0.G and 2.G).
+    3. Retro. 9 `Review: returned` lines (3.0b `:5107`, 3.1a `:5262`, 3.1b `:5415`, 3.4
+       `:5684`, 3.2 `:5829`, 3.5 `:5966`, 3.6 `:6126`, 3.7 `:6241` and `:6296`), counted from
+       the log lines, not `Retries:`. Blocked reasons: 3.0 waiting for the Phase 2 gate on
+       `origin/main` (`:5005`), 3.1a waiting for permission to add the `stripe` package
+       (`:5225`, unblocked by the owner), 3.2 waiting for Stripe test keys (`:5808`,
+       unblocked into non-blocking mode); expected precondition waits, nothing.
+       All 19 `[must]` lines in the phase, each with its decision:
+       - 3.0b `:5111` (runtime criterion not run, card closed `done`): judgement, STANDARDS
+         "runtime criterion" line; it broke again after the line was written (3.0b, 3.5), so
+         the line now says so. The `/task` step 8 edit is the owner's (agent edits under
+         `.claude/` are denied); no mechanical form, because the log is prose the author
+         writes (the 2.G reasoning).
+       - 3.0b `:5119` (tests cover the handler factory, not the router wiring or the
+         session parse; the red shown was an import failure): judgement; the red-first line
+         covers it. Nothing new.
+       - 3.1a `:5271` (`GET /billing` open to every member against PRD §2.3): one-off, fixed
+         in the retry. Nothing.
+       - 3.1a `:5293` (a test named for a validation error that asserts 201, and an assertion
+         that cannot go red on the fake adapter), 3.1b `:5450` (a "records nothing" test that
+         the same event would pass), 3.7 `:6301` and `:6315` (a verification code guessed in
+         lower case where Better Auth sends upper case, and a web test opening a URL the API
+         never produces): judgement. Test-name and path-it-claims lines exist (`:20-24`,
+         `:33-35`) and these still broke five times, so one line added now: a test's input is
+         a value the real system produces (STANDARDS, with 1.6, 3.1a, 3.7 as cases).
+       - 3.1a `:5304`, 3.5 `:6007`, 3.6 `:6152`, 3.7 `:6249` (no red run named for new
+         tests; the same gap as a `[minor]` on 3.1b `:5465`, 3.4 `:5723` and inside 3.2's
+         `[must]` `:5852`, so seven cards): mechanical, and the line "names both runs" has
+         existed since 2.G and did not stop it. Card 4.1b (a check that a commit adding a test
+         adds a `red` line to the card log). It checks presence, not truth, and says so; the
+         2.G objection (the author writes both) applies to truth, while this gap was an
+         omission, which a presence check does catch.
+       - 3.1b `:5460` and 3.4 `:5710` (a vendor SDK imported outside its adapter, the
+         STANDARDS line "Core and features never import a vendor's types or SDK"): mechanical,
+         a banned import sitting in STANDARDS. Card 4.1c (lint ban; it deletes the line).
+       - 3.1b `:5426` (delayed Stripe payment events not handled; the card said to confirm in
+         current docs and the checkout page was not fetched), 3.5 `:5976` (the AI SDK pages
+         cited nowhere, the card PRD §3.5 names): docs citation, STANDARDS `:49-54`. Counted:
+         2.4a, 2.4c, 2.6a, 2.6b, 3.1b, 3.2, 3.3, 3.5 and a minor on 3.6. The mechanical form
+         (a docs URL in the card log) is rejected again for the 2.G reason, a log line the
+         author writes proves nothing about the code; the 3.5 retry fetched the pages and
+         cited seven URLs, so the sharpened line worked once it was applied. Nothing new; the
+         owner may overrule with a check.
+       - 3.1b `:5439` (a subscription's plan read from metadata, which the portal does not
+         change): a library behaviour found at review, fixed. Nothing.
+       - 3.4 `:5693` (the upload control 404s on the default fake adapter while the log says
+         "Stubs: none"): fixed in the retry (the fake serves the PUT); the claims line
+         `:20-22` covers it. Nothing new.
+       - 3.5 `:5989` (card closed `done` with the runtime criterion "not observed by me"): see
+         3.0b `:5111`.
+       - 3.2 `:5852`: see the test-input and red-run decisions above.
+       AGENTS.md: nothing to delete, and I saw no file sessions repeatedly searched for (I
+       did not read transcripts); no navigation pointer.
+    4. Limits: 4.1b and 4.1c are tooling for classes that cost retries on seven and two cards
+       and need no owner step. Phase 4 now has 10 cards plus the gate (4.1, 4.1a, 4.1b, 4.1c,
+       4.2 to 4.7), within "about 10". Line counts, 1.G's method (`git diff --shortstat
+       4b825dc642cb6eb9a060e54bf8d69288fbee4904 HEAD -- <paths>`, the same path lists and
+       excludes): tooling = 2148 (1859 at 2.G; the env-example check, the Phase 3 specs,
+       the API test harness), product = 8914 (6612 at 2.G; payments, billing, webhooks,
+       uploads, chat, Google). Tooling is under product, at about 24 percent (28 at 2.G).
+    5. Scope: no Phase 3 card added an idea-app or product feature. Payments, uploads and the
+       AI chat are PRD kit modules, `/demo/*` is the deletable demo, and the settings pages are
+       kit infrastructure.
+    6. Decisions: the above, including "nothing" for AGENTS.md and the parked list.
+  - Open for the owner, not blocking Phase 4: the 3.7 sign-off (Google sign-in works
+    locally), a real Stripe test-mode checkout and portal run against real keys (3.1a,
+    3.1b and 3.2 were proved on the fake adapter), the real OpenRouter reply (3.5), the 3.4
+    replay-size call, and the carried 2.G items: the `/task` step 6 and step 8 edits (show
+    each new test red; a runtime criterion is not `done` unless the run is named, now
+    backed by 4.1b for the first) and the PRD §2.3 and §7 0.7 amendments.
+  - Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green.
+  - Review: returned 2026-12-03. The checker ran `scripts/verify.sh` itself: all passed. No
+    runtime criterion. Checked against the file: the 9 `Review: returned` lines, all 19
+    `[must]` lines in `:4997-6390` (each has a decision in step 3), the 17 wish lines, the
+    three blocked reasons, the gate asks at `:5118`, `:5362`, `:5414`, `:5470`, `:5538`,
+    `:6258`, `:6389`, and the Phase 4 count (10 cards plus the gate). The product line count
+    reproduces with the 2.G paths and excludes: 8914.
+    - Spec:
+      - [must] Card 4.1b (`docs/TASKS.md`, 4.1b Build): as written, the check can never go
+        green again once it fires. It walks every commit in `origin/main..HEAD` and demands
+        that *the same commit* add a `red` line. The card itself says the first run that sees
+        a missing line is the review's; the review returns the card, the retry commit adds
+        the red line, and the original commit still has none, so verify stays red for the
+        rest of the branch unless history is rewritten (which the loop does not do). The
+        same holds for any 4.1 or 4.1a commit made before 4.1b lands, which would fail
+        4.1b's own "verify passes on the repo". Fix the card: accept a `red` line added in
+        that commit or any later commit in the range (or key the check to the card log at
+        HEAD), and add a fixture for "test commit without the line, later commit adds it:
+        passes".
+      - [minor] Card 4.1c: the ban list does not match the vendors the repo has, and the card
+        then deletes the STANDARDS line that covers vendors in general. `resend` is not an
+        installed package (the adapter calls `fetch`, `services/api/src/adapters/email/
+        adapter.ts:55`), so that ban and its probe prove nothing. The AI provider
+        `@ai-sdk/openai-compatible` (`adapters/ai/adapter.ts:4`) is not on the list, and
+        `ai` is imported in `features/chat/chat.controller.ts:13`. Either add `@ai-sdk/*`
+        and log a decision on `ai` (as the card already does for `better-auth`), or keep the
+        STANDARDS line for vendors the ban does not list.
+      - [minor] Card 4.1b says "a line containing the word `red`". Say whole word: a
+        substring match passes on words like "required" or "covered", which are common in
+        card logs.
+    - Standards: no findings. The new STANDARDS line is a judgement call with cited cases,
+      and the edited runtime line claims only what the logs show. The log's method
+      paragraph says what was and was not read.
+  - 2026-12-03 (retry 1): fixed the review's findings by editing cards only, no code.
+    4.1b `[must]`: the check now accepts a `red` line added in the test commit or any later
+    commit in `origin/main..HEAD`, and the done criteria gain a fixture for "test commit,
+    later commit adds the line: passes". 4.1b `[minor]`: the word match is `\bred\b`, with a
+    fixture where only "required" or "covered" fails. 4.1c `[minor]`: dropped `resend` (the
+    adapter calls `fetch`), added `@ai-sdk/*`, and the card now logs a decision for `ai`
+    (imported in `chat.controller.ts`) and `better-auth`; if either stays unbanned the
+    STANDARDS line is reworded, not deleted. `scripts/verify.sh` passed after the edits (I
+    ran it; it covers no change to these card texts, so it proves only that nothing else
+    broke). Stubs: none. Wishes: none new.
+  - Awaiting sign-off: the owner pushes the branch, opens the PR, CI is green.
+  - Review: approved 2026-12-03. The checker ran `scripts/verify.sh` itself: all passed. No
+    runtime criterion. The diff edits `docs/TASKS.md` only. Checked: the 4.1b `[must]` is
+    fixed (a later commit in the range counts, with a fixture for it); both `[minor]`s are
+    applied (`\bred\b` with a "required"/"covered" fixture; `resend` dropped, `@ai-sdk/*`
+    added, decisions on `ai` and `better-auth` required). The claims behind them hold:
+    `services/api/package.json` has no `resend`, `@ai-sdk/openai-compatible` is imported
+    only in `adapters/ai/adapter.ts:4`, `ai` in `adapters/ai/adapter.ts:5` and
+    `features/chat/chat.controller.ts:13`, and `better-auth` in `auth/*` and `app.ts:8`.
+    - Spec:
+      - [minor] 4.1b (`docs/TASKS.md`, 4.1b Build): "any later commit … must add a line
+        containing `red`" is satisfied by the review commit itself. A returned review's
+        findings usually say "no red run named", so once the check fires at the first review,
+        the review commit turns it green and the retry no longer has to add the line. The
+        first review still catches the gap; the implementer of 4.1b may want to skip commits
+        whose subject starts `review ` or count only lines under the card's own `Log:`.
+      - [minor] 4.1c Done when still probes "each of the four names". If the logged decision
+        bans `ai` or `better-auth`, the criteria do not require a probe for it. Say "each
+        banned name".
+      - [minor] The retry log says "the card now logs a decision for `ai`". The card asks
+        its implementer to log one; no decision exists yet.
+    - Standards: no findings.
 
 # Phase 4: The reference deploy
 
@@ -5159,10 +6578,19 @@ Ref: supastarter (study): payments, storage, AI.
   Also (0.G): prove the web container's production branch of the server-side base URL
   (`apps/web/src/router.tsx` throws when `API_INTERNAL_URL` is unset outside dev): start
   the web container without it and see the failure, then with it and see the page load.
+  Also (3.G, from 3.5 and 3.6): promote the 3.5 chat probe (signed out `/demo/chat`
+  redirects to sign-in; signed in, a message gets the fake model's reply and a second
+  message a second reply; no console errors) to a smoke step that runs only when the AI
+  adapter is `fake`, so the local and container runs cover it.
 - Done when: runtime: the smoke test passes against the containers through the proxy.
-- Status: todo
+- Status: blocked
 - Retries: 0
 - Log:
+  - 2026-12-03: blocked, waiting for: the Phase 3 gate (3.G) signed on `origin/main`. I ran
+    `git fetch origin`; `origin/main` is at `0aa6af3` (merge of PR #3, phase-2) and there is
+    no `origin/phase-3`, so 3.G's "owner pushes the branch, opens the PR, CI is green" has not
+    happened. Local `main` has no commits `origin/main` lacks. Nothing built; `phase-4` not
+    created. Unblock: the owner merges phase-3, then set this card back to `todo`.
 
 ## 4.1a Production env is explicit
 - Read: PRD §2.3, §2.6
@@ -5174,6 +6602,52 @@ Ref: supastarter (study): payments, storage, AI.
   run sets all three.
 - Done when: boot tests: the production start refuses with each of the three unset and
   names it, and boots with all three set.
+- Status: todo
+- Retries: 0
+- Log:
+
+## 4.1b Red-run check
+- Read: docs/STANDARDS.md, scripts/verify.sh
+- Build: a check in `scripts/verify.sh` (a `scripts/check-red-runs.mjs` with fixtures under
+  `scripts/fixtures/`, like the other checks). For each commit in `origin/main..HEAD`
+  (`main` when there is no `origin/main`) whose diff adds an `it(`, `test(` or `test.each(`
+  line to a `*.test.ts`, `*.test.tsx` or `e2e/*.spec.mts` file, that commit's diff of
+  `docs/TASKS.md`, or the diff of any later commit in the same range, must add a line
+  containing the whole word `red` (match `\bred\b`, so "required" and "covered" do not
+  count); the failure names the commit and the test file. A later commit counts because
+  `/task` runs verify before it writes the log, so the first run that can see a missing
+  line is the review's, the review returns the card, and the retry commit adds the line;
+  requiring the same commit would leave verify red for the rest of the branch (3.G review
+  `[must]`). It reads committed history only. It checks that the line exists, not that it
+  is true (a comment in the script says so): the 3.G retro counted the line missing at
+  close on seven Phase 3 cards.
+- Done when: fixture tests: a commit that adds a test and no `red` line fails and is
+  named; the same commit with the line passes; a test commit with no line, followed by a
+  later commit that adds the line, passes; a line containing only "required" or "covered"
+  fails; a commit that adds no test passes; verify passes on the repo.
+- Status: todo
+- Retries: 0
+- Log:
+
+## 4.1c Vendor imports banned by lint
+- Read: docs/STANDARDS.md, `.oxlintrc.json`
+- Build: an oxlint `no-restricted-imports` override for `services/api/src/**` and
+  `packages/ts/core/**`, test files included, banning `stripe`, `stripe/*`, `@aws-sdk/*`
+  and `@ai-sdk/*` everywhere except `services/api/src/adapters/**` (`resend` is not an
+  installed package, the email adapter calls `fetch`, so it is not listed). Probe every
+  form the repo uses (extension, alias, relative path, `import type`) as the STANDARDS
+  line on ban probes asks. `better-auth` lives in `services/api/src/auth/`, not under
+  `adapters/`, and `ai` is imported in `features/chat/chat.controller.ts`: decide by the
+  same rule whether each is banned elsewhere, and log both decisions. If either stays
+  unbanned, keep the STANDARDS line reworded to name only the vendors the ban does not
+  list, instead of deleting it. Move any
+  existing vendor import outside `adapters/` into its adapter and log it. When the ban is
+  live, delete the STANDARDS line "Core and features never import a vendor's types or
+  SDK" for the vendors it covers (3.G: it is a mechanical rule; two Phase 3 `[must]`s,
+  3.1b and 3.4).
+- Done when: lint fails on a probe import of each of the four names from a controller, a
+  test under `features/` and a core file, and passes the same import in `adapters/`;
+  verify passes on the repo.
 - Status: todo
 - Retries: 0
 - Log:

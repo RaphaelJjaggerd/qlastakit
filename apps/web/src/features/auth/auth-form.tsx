@@ -1,6 +1,8 @@
 // Sign-in and sign-up on Better Auth's client. Errors are shown by code, never by the
 // server's text (PRD 2.2: codes, not text; messages come from the message files).
+import { getPublicConfigOptions } from "@qlastakit/api-client";
 import { Button, Input, Label } from "@qlastakit/ui";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,12 +16,19 @@ const ERROR_KEYS: Record<string, MessageKey> = {
 };
 
 // What the sign-in screen says about the verification link the user just followed.
-export type AuthNotice = "verified" | "linkInvalid" | "passwordReset";
+export type AuthNotice =
+  | "verified"
+  | "linkInvalid"
+  | "passwordReset"
+  | "accountNotLinked"
+  | "signInFailed";
 
 const NOTICE_KEYS: Record<AuthNotice, MessageKey> = {
   verified: "auth.notice.verified",
   linkInvalid: "auth.notice.linkInvalid",
   passwordReset: "auth.notice.passwordReset",
+  accountNotLinked: "auth.notice.accountNotLinked",
+  signInFailed: "auth.notice.signInFailed",
 };
 
 const field = (form: FormData, name: string) => {
@@ -46,6 +55,29 @@ export function AuthForm({
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
   const signUp = mode === "sign-up";
+  // Google is offered only when the deploy has it on; a failed lookup just hides the button.
+  const google = useQuery(getPublicConfigOptions()).data?.googleSignIn === true;
+
+  const acceptURL = invite
+    ? `/accept-invitation/${encodeURIComponent(invite)}?${new URLSearchParams({ email: invitedEmail ?? "" })}`
+    : undefined;
+
+  async function onGoogle() {
+    setPending(true);
+    setError(null);
+    const { sessionSource } = router.options.context;
+    // A failure at Google returns to sign-in carrying the invite, so the way to accept stays open.
+    const errorSearch = invite ? new URLSearchParams({ invite, email: invitedEmail ?? "" }) : null;
+    // On success the browser is already on its way to Google; only a start failure returns.
+    const failure = await sessionSource.signInWithGoogle(
+      acceptURL ?? appConfig.authenticatedEntryPath,
+      errorSearch ? `/sign-in?${errorSearch}` : "/sign-in",
+    );
+    if (failure !== null) {
+      setPending(false);
+      setError("auth.error.generic");
+    }
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -61,9 +93,6 @@ export function AuthForm({
     // Auth redirects the browser to this URL on success (a full reload) and, for an unverified
     // address, sends the fresh verification link back to it, so it is the accept page itself.
     const verifiedURL = query ? `${appConfig.emailVerifiedPath}&${query}` : undefined;
-    const acceptURL = invite
-      ? `/accept-invitation/${encodeURIComponent(invite)}?${new URLSearchParams({ email: invitedEmail ?? "" })}`
-      : undefined;
     const failure = signUp
       ? await sessionSource.signUp(field(form, "name"), email, password, verifiedURL)
       : await sessionSource.signIn(email, password, acceptURL);
@@ -147,6 +176,11 @@ export function AuthForm({
       <Button type="submit" disabled={pending}>
         {t(signUp ? "auth.signUp.submit" : "auth.signIn.submit")}
       </Button>
+      {google && (
+        <Button type="button" variant="outline" disabled={pending} onClick={onGoogle}>
+          {t("auth.google.button")}
+        </Button>
+      )}
       <p className="text-sm text-muted-foreground">
         {t(signUp ? "auth.signUp.switch" : "auth.signIn.switch")}{" "}
         <Link

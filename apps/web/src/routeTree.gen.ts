@@ -15,10 +15,14 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as AcceptInvitationIdRouteImport } from './routes/accept-invitation.$id'
+import { Route as DemoChatRouteImport } from './routes/demo.chat'
 import { Route as DevComponentsRouteImport } from './routes/dev.components'
 import { Route as OrganizationsNewRouteImport } from './routes/organizations.new'
+import { Route as SettingsBillingRouteImport } from './routes/settings.billing'
 import { Route as SettingsMembersRouteImport } from './routes/settings.members'
 import { Route as SettingsOrganizationRouteImport } from './routes/settings.organization'
+import { Route as SettingsProfileRouteImport } from './routes/settings.profile'
+import { Route as SettingsSecurityRouteImport } from './routes/settings.security'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -50,6 +54,11 @@ const AcceptInvitationIdRoute = AcceptInvitationIdRouteImport.update({
   path: '/accept-invitation/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DemoChatRoute = DemoChatRouteImport.update({
+  id: '/demo/chat',
+  path: '/demo/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DevComponentsRoute = DevComponentsRouteImport.update({
   id: '/dev/components',
   path: '/dev/components',
@@ -58,6 +67,11 @@ const DevComponentsRoute = DevComponentsRouteImport.update({
 const OrganizationsNewRoute = OrganizationsNewRouteImport.update({
   id: '/organizations/new',
   path: '/organizations/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsBillingRoute = SettingsBillingRouteImport.update({
+  id: '/settings/billing',
+  path: '/settings/billing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsMembersRoute = SettingsMembersRouteImport.update({
@@ -70,6 +84,16 @@ const SettingsOrganizationRoute = SettingsOrganizationRouteImport.update({
   path: '/settings/organization',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsProfileRoute = SettingsProfileRouteImport.update({
+  id: '/settings/profile',
+  path: '/settings/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsSecurityRoute = SettingsSecurityRouteImport.update({
+  id: '/settings/security',
+  path: '/settings/security',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -78,10 +102,14 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
+  '/demo/chat': typeof DemoChatRoute
   '/dev/components': typeof DevComponentsRoute
   '/organizations/new': typeof OrganizationsNewRoute
+  '/settings/billing': typeof SettingsBillingRoute
   '/settings/members': typeof SettingsMembersRoute
   '/settings/organization': typeof SettingsOrganizationRoute
+  '/settings/profile': typeof SettingsProfileRoute
+  '/settings/security': typeof SettingsSecurityRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -90,10 +118,14 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
+  '/demo/chat': typeof DemoChatRoute
   '/dev/components': typeof DevComponentsRoute
   '/organizations/new': typeof OrganizationsNewRoute
+  '/settings/billing': typeof SettingsBillingRoute
   '/settings/members': typeof SettingsMembersRoute
   '/settings/organization': typeof SettingsOrganizationRoute
+  '/settings/profile': typeof SettingsProfileRoute
+  '/settings/security': typeof SettingsSecurityRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -103,10 +135,14 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/accept-invitation/$id': typeof AcceptInvitationIdRoute
+  '/demo/chat': typeof DemoChatRoute
   '/dev/components': typeof DevComponentsRoute
   '/organizations/new': typeof OrganizationsNewRoute
+  '/settings/billing': typeof SettingsBillingRoute
   '/settings/members': typeof SettingsMembersRoute
   '/settings/organization': typeof SettingsOrganizationRoute
+  '/settings/profile': typeof SettingsProfileRoute
+  '/settings/security': typeof SettingsSecurityRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -117,10 +153,14 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/accept-invitation/$id'
+    | '/demo/chat'
     | '/dev/components'
     | '/organizations/new'
+    | '/settings/billing'
     | '/settings/members'
     | '/settings/organization'
+    | '/settings/profile'
+    | '/settings/security'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -129,10 +169,14 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/accept-invitation/$id'
+    | '/demo/chat'
     | '/dev/components'
     | '/organizations/new'
+    | '/settings/billing'
     | '/settings/members'
     | '/settings/organization'
+    | '/settings/profile'
+    | '/settings/security'
   id:
     | '__root__'
     | '/'
@@ -141,10 +185,14 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/accept-invitation/$id'
+    | '/demo/chat'
     | '/dev/components'
     | '/organizations/new'
+    | '/settings/billing'
     | '/settings/members'
     | '/settings/organization'
+    | '/settings/profile'
+    | '/settings/security'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -154,10 +202,14 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   AcceptInvitationIdRoute: typeof AcceptInvitationIdRoute
+  DemoChatRoute: typeof DemoChatRoute
   DevComponentsRoute: typeof DevComponentsRoute
   OrganizationsNewRoute: typeof OrganizationsNewRoute
+  SettingsBillingRoute: typeof SettingsBillingRoute
   SettingsMembersRoute: typeof SettingsMembersRoute
   SettingsOrganizationRoute: typeof SettingsOrganizationRoute
+  SettingsProfileRoute: typeof SettingsProfileRoute
+  SettingsSecurityRoute: typeof SettingsSecurityRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -204,6 +256,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AcceptInvitationIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/demo/chat': {
+      id: '/demo/chat'
+      path: '/demo/chat'
+      fullPath: '/demo/chat'
+      preLoaderRoute: typeof DemoChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dev/components': {
       id: '/dev/components'
       path: '/dev/components'
@@ -216,6 +275,13 @@ declare module '@tanstack/react-router' {
       path: '/organizations/new'
       fullPath: '/organizations/new'
       preLoaderRoute: typeof OrganizationsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/billing': {
+      id: '/settings/billing'
+      path: '/settings/billing'
+      fullPath: '/settings/billing'
+      preLoaderRoute: typeof SettingsBillingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/members': {
@@ -232,6 +298,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsOrganizationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/profile': {
+      id: '/settings/profile'
+      path: '/settings/profile'
+      fullPath: '/settings/profile'
+      preLoaderRoute: typeof SettingsProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/security': {
+      id: '/settings/security'
+      path: '/settings/security'
+      fullPath: '/settings/security'
+      preLoaderRoute: typeof SettingsSecurityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -242,10 +322,14 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   AcceptInvitationIdRoute: AcceptInvitationIdRoute,
+  DemoChatRoute: DemoChatRoute,
   DevComponentsRoute: DevComponentsRoute,
   OrganizationsNewRoute: OrganizationsNewRoute,
+  SettingsBillingRoute: SettingsBillingRoute,
   SettingsMembersRoute: SettingsMembersRoute,
   SettingsOrganizationRoute: SettingsOrganizationRoute,
+  SettingsProfileRoute: SettingsProfileRoute,
+  SettingsSecurityRoute: SettingsSecurityRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

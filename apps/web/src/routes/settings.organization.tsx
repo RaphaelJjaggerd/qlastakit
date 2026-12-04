@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { protect } from "@/access";
+import { OrgLogoUpload } from "@/features/orgs/org-logo-upload";
 import { OrgNameForm } from "@/features/orgs/org-name-form";
 
 export const Route = createFileRoute("/settings/organization")({
@@ -8,5 +9,10 @@ export const Route = createFileRoute("/settings/organization")({
     headerKey: "org.general.title",
     container: "contained",
   }),
-  component: () => <OrgNameForm mode="rename" />,
+  component: () => (
+    <div className="max-w-md space-y-6">
+      <OrgLogoUpload />
+      <OrgNameForm mode="rename" />
+    </div>
+  ),
 });

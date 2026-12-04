@@ -1,9 +1,9 @@
 // Each Better Auth failure code shows its own message from the message files. The real Better
 // Auth client runs; only the network is replaced by a fetch that answers with the error.
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { getRouter } from "../../router";
 import { sessionFor } from "../../test-session";
 
@@ -11,6 +11,9 @@ vi.mock("@qlastakit/api-client", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   configureApi: () => {},
 }));
+
+// A test that fails mid-way must not leave fetch stubbed for the next one.
+afterEach(() => vi.unstubAllGlobals());
 
 const failing =
   (status: number, code: string): typeof globalThis.fetch =>
@@ -74,11 +77,103 @@ test("the verified link lands on sign-in with a confirmation", async () => {
   expect(await screen.findByRole("status")).toHaveTextContent("Your email address is confirmed.");
 });
 
-test("a bad verification token lands on sign-in with an invalid-link notice", async () => {
-  await open("/sign-in?error=invalid_token", failing(500, "UNUSED"));
-  expect(await screen.findByRole("status")).toHaveTextContent(
-    "That link is invalid or has expired.",
+// The verify-email route redirects to `/sign-in?verified=1&error=<CODE>` with Better Auth's
+// upper-case keys (auth.api.test.ts asserts `INVALID_TOKEN` exactly; the others are read from
+// better-auth's email-verification.mjs `redirectOnError` calls).
+test.each(["INVALID_TOKEN", "TOKEN_EXPIRED", "USER_NOT_FOUND", "INVALID_USER"])(
+  "a verification link that failed with %s lands on sign-in with an invalid-link notice",
+  async (code) => {
+    await open(`/sign-in?verified=1&error=${code}`, failing(500, "UNUSED"));
+    const notice = await screen.findByRole("status");
+    expect(notice).toHaveTextContent("That link is invalid or has expired.");
+    expect(notice).not.toHaveTextContent("Your email address is confirmed");
+  },
+);
+
+test("an unlinked Google account lands on sign-in with the verify-or-reset notice", async () => {
+  await open("/sign-in?error=account_not_linked", failing(500, "UNUSED"));
+  const notice = await screen.findByRole("status");
+  expect(notice).toHaveTextContent("not confirmed");
+  expect(notice).toHaveTextContent("reset the password");
+  expect(notice).not.toHaveTextContent("invalid or has expired");
+});
+
+test("a Google sign-in that did not finish says so, not that a link expired", async () => {
+  await open("/sign-in?error=access_denied", failing(500, "UNUSED"));
+  const notice = await screen.findByRole("status");
+  expect(notice).toHaveTextContent("Sign-in did not finish");
+  expect(notice).not.toHaveTextContent("invalid or has expired");
+});
+
+// The deploy's public config comes through the generated client, which uses the global fetch.
+async function stubConfig(googleSignIn: boolean) {
+  // A relative base URL cannot build a Request in Node, so the real client gets an absolute one.
+  const api =
+    await vi.importActual<typeof import("@qlastakit/api-client")>("@qlastakit/api-client");
+  api.configureApi("http://localhost/api");
+  const real = globalThis.fetch;
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) =>
+    new Request(input, init).url.endsWith("/api/config")
+      ? new Response(JSON.stringify({ googleSignIn }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      : real(input, init),
   );
+}
+
+test("the Google button is shown only when the deploy has Google on", async () => {
+  await stubConfig(false);
+  await open("/sign-in", failing(500, "UNUSED"));
+  await screen.findByRole("button", { name: "Sign in" });
+  expect(screen.queryByRole("button", { name: "Continue with Google" })).toBeNull();
+  cleanup();
+  vi.unstubAllGlobals();
+
+  await stubConfig(true);
+  await open("/sign-in", failing(500, "UNUSED"));
+  expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeInTheDocument();
+});
+
+test("the Google button starts Google sign-in and returns failures to the sign-in screen", async () => {
+  await stubConfig(true);
+  const seen: { path: string; body: Record<string, unknown> }[] = [];
+  const social = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    seen.push({ path: new URL(request.url).pathname, body: await request.json() });
+    return new Response(JSON.stringify({ url: "https://accounts.example/auth", redirect: false }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof globalThis.fetch;
+  await open("/sign-in", social);
+  await userEvent.click(await screen.findByRole("button", { name: "Continue with Google" }));
+  await vi.waitFor(() => expect(seen).toHaveLength(1));
+  expect(seen[0]?.path).toMatch(/\/sign-in\/social$/);
+  expect(seen[0]?.body).toMatchObject({
+    provider: "google",
+    callbackURL: "/",
+    errorCallbackURL: "/sign-in",
+  });
+});
+
+test("a Google start from an invitation returns failures to sign-in with the invite kept", async () => {
+  await stubConfig(true);
+  const bodies: Record<string, unknown>[] = [];
+  const social = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    bodies.push((await new Request(input, init).json()) as Record<string, unknown>);
+    return new Response(JSON.stringify({ url: "https://accounts.example/auth", redirect: false }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof globalThis.fetch;
+  await open("/sign-in?invite=inv1&email=a%40example.com", social);
+  await userEvent.click(await screen.findByRole("button", { name: "Continue with Google" }));
+  await vi.waitFor(() => expect(bodies).toHaveLength(1));
+  expect(bodies[0]).toMatchObject({
+    callbackURL: "/accept-invitation/inv1?email=a%40example.com",
+    errorCallbackURL: "/sign-in?invite=inv1&email=a%40example.com",
+  });
 });
 
 test("a short-password rejection shows the password-length message", async () => {

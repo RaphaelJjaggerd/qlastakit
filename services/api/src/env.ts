@@ -50,6 +50,38 @@ const schema = z.object({
   // Required only when EMAIL_ADAPTER=resend (checked below).
   EMAIL_FROM: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),
+  // Payments (PRD 2.4): `fake` makes no network call; `stripe` is the real provider. The
+  // Stripe keys and price IDs are required only when PAYMENTS_ADAPTER=stripe (checked below).
+  PAYMENTS_ADAPTER: z.enum(["fake", "stripe"]).default("fake"),
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_PRICE_PRO_MONTHLY: z.string().optional(),
+  STRIPE_PRICE_PRO_YEARLY: z.string().optional(),
+  STRIPE_PRICE_ONE_TIME: z.string().optional(),
+  // The webhook signing secret (whsec_...); required when PAYMENTS_ADAPTER=stripe. Unset, the
+  // webhook endpoint refuses every request.
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  // File storage (PRD 2.4): `fake` keeps objects in memory; `s3` talks to any S3 API (R2 in
+  // production, a local container in dev). The S3 keys are required only when STORAGE_ADAPTER=s3.
+  STORAGE_ADAPTER: z.enum(["fake", "s3"]).default("fake"),
+  S3_ENDPOINT: z.url().optional(),
+  S3_REGION: z.string().min(1).default("auto"),
+  S3_BUCKET: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  // Where browsers read public objects (the bucket's public origin), no trailing slash needed.
+  S3_PUBLIC_URL: z.url().optional(),
+  // AI (PRD 2.4): `fake` is the AI SDK's mock model; `openai-compatible` talks to any
+  // OpenAI-compatible endpoint (OpenRouter included). The base URL and key are required only
+  // then (checked below). The default model is a cheap one.
+  AI_ADAPTER: z.enum(["fake", "openai-compatible"]).default("fake"),
+  AI_BASE_URL: z.url().optional(),
+  AI_API_KEY: z.string().optional(),
+  AI_MODEL: z.string().min(1).default("openai/gpt-4o-mini"),
+  // Messages one user may send a day (resets at 00:00 UTC).
+  AI_DAILY_CAP: z.coerce.number().int().min(1).default(20),
+  // Google sign-in (PRD 2.3) is on only when both are set (checked below). Empty counts as unset.
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
 });
 
 // Cross-field rules: a provider's keys only when it is selected, and no stand-in adapter
@@ -72,6 +104,80 @@ const checked = schema
             message: `required when EMAIL_ADAPTER=resend`,
           });
       }
+    }
+    if (env.PAYMENTS_ADAPTER === "stripe") {
+      for (const key of [
+        "STRIPE_SECRET_KEY",
+        "STRIPE_PRICE_PRO_MONTHLY",
+        "STRIPE_PRICE_PRO_YEARLY",
+        "STRIPE_PRICE_ONE_TIME",
+        "STRIPE_WEBHOOK_SECRET",
+      ] as const) {
+        if (!env[key])
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: `required when PAYMENTS_ADAPTER=stripe`,
+          });
+      }
+    }
+    if (env.STORAGE_ADAPTER === "s3") {
+      for (const key of [
+        "S3_ENDPOINT",
+        "S3_BUCKET",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY",
+        "S3_PUBLIC_URL",
+      ] as const) {
+        if (!env[key])
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: `required when STORAGE_ADAPTER=s3`,
+          });
+      }
+    }
+    if (env.AI_ADAPTER === "openai-compatible") {
+      for (const key of ["AI_BASE_URL", "AI_API_KEY"] as const) {
+        if (!env[key])
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: `required when AI_ADAPTER=openai-compatible`,
+          });
+      }
+    }
+    // One without the other is a typo, not a choice: refuse rather than quietly leave it off.
+    if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
+      for (const key of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"] as const) {
+        if (!env[key])
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: "required when the other Google variable is set (or unset both)",
+          });
+      }
+    }
+    if (env.NODE_ENV === "production" && env.AI_ADAPTER === "fake") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["AI_ADAPTER"],
+        message: "must not be fake when NODE_ENV=production (the chat would only echo a stub)",
+      });
+    }
+    if (env.NODE_ENV === "production" && env.STORAGE_ADAPTER === "fake") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["STORAGE_ADAPTER"],
+        message: "must not be fake when NODE_ENV=production (uploads would be lost)",
+      });
+    }
+    if (env.NODE_ENV === "production" && env.PAYMENTS_ADAPTER === "fake") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["PAYMENTS_ADAPTER"],
+        message: "must not be fake when NODE_ENV=production (no payment would be taken)",
+      });
     }
     if (env.NODE_ENV === "production" && env.EMAIL_ADAPTER === "console") {
       ctx.addIssue({

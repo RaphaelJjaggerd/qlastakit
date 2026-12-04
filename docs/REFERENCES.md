@@ -104,7 +104,7 @@ only approved changes).
 - Path: references/supastarter/
 - Mode: study
 - Scope: the paths listed under "Where to look: supastarter"
-- Vetted: 2026-11-24, report in `docs/references/supastarter.md`
+- Vetted: 2026-12-01 (auth, mail, orgs 2026-11-24; payments, storage, AI added), report in `docs/references/supastarter.md`
 
 ## saasrock
 - Path: references/saasrock/

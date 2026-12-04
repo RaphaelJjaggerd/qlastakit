@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createNote, getHealth, listNotes, type Options } from '../sdk.gen';
-import type { CreateNoteData, CreateNoteResponse, GetHealthData, GetHealthResponse, ListNotesData, ListNotesResponse } from '../types.gen';
+import { createCheckout, createNote, createPortal, getBilling, getHealth, getPublicConfig, listNotes, type Options, saveAvatarUpload, saveOrgLogoUpload, signAvatarUpload, signOrgLogoUpload } from '../sdk.gen';
+import type { CreateCheckoutData, CreateCheckoutResponse, CreateNoteData, CreateNoteResponse, CreatePortalData, CreatePortalResponse, GetBillingData, GetBillingResponse, GetHealthData, GetHealthResponse, GetPublicConfigData, GetPublicConfigResponse, ListNotesData, ListNotesResponse, SaveAvatarUploadData, SaveAvatarUploadResponse, SaveOrgLogoUploadData, SaveOrgLogoUploadResponse, SignAvatarUploadData, SignAvatarUploadResponse, SignOrgLogoUploadData, SignOrgLogoUploadResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -38,6 +38,21 @@ const createQueryKey = <TOptions extends Options>(id: string, options?: TOptions
     }
     return [params];
 };
+
+export const getPublicConfigQueryKey = (options?: Options<GetPublicConfigData>) => createQueryKey('getPublicConfig', options);
+
+export const getPublicConfigOptions = (options?: Options<GetPublicConfigData>) => queryOptions<GetPublicConfigResponse, DefaultError, GetPublicConfigResponse, ReturnType<typeof getPublicConfigQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getPublicConfig({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getPublicConfigQueryKey(options)
+});
 
 export const getHealthQueryKey = (options?: Options<GetHealthData>) => createQueryKey('getHealth', options);
 
@@ -73,6 +88,105 @@ export const createNoteMutation = (options?: Partial<Options<CreateNoteData>>): 
     const mutationOptions: UseMutationOptions<CreateNoteResponse, DefaultError, Options<CreateNoteData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await createNote({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getBillingQueryKey = (options?: Options<GetBillingData>) => createQueryKey('getBilling', options);
+
+export const getBillingOptions = (options?: Options<GetBillingData>) => queryOptions<GetBillingResponse, DefaultError, GetBillingResponse, ReturnType<typeof getBillingQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getBilling({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getBillingQueryKey(options)
+});
+
+export const createCheckoutMutation = (options?: Partial<Options<CreateCheckoutData>>): UseMutationOptions<CreateCheckoutResponse, DefaultError, Options<CreateCheckoutData>> => {
+    const mutationOptions: UseMutationOptions<CreateCheckoutResponse, DefaultError, Options<CreateCheckoutData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createCheckout({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const createPortalMutation = (options?: Partial<Options<CreatePortalData>>): UseMutationOptions<CreatePortalResponse, DefaultError, Options<CreatePortalData>> => {
+    const mutationOptions: UseMutationOptions<CreatePortalResponse, DefaultError, Options<CreatePortalData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createPortal({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const signAvatarUploadMutation = (options?: Partial<Options<SignAvatarUploadData>>): UseMutationOptions<SignAvatarUploadResponse, DefaultError, Options<SignAvatarUploadData>> => {
+    const mutationOptions: UseMutationOptions<SignAvatarUploadResponse, DefaultError, Options<SignAvatarUploadData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await signAvatarUpload({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const saveAvatarUploadMutation = (options?: Partial<Options<SaveAvatarUploadData>>): UseMutationOptions<SaveAvatarUploadResponse, DefaultError, Options<SaveAvatarUploadData>> => {
+    const mutationOptions: UseMutationOptions<SaveAvatarUploadResponse, DefaultError, Options<SaveAvatarUploadData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await saveAvatarUpload({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const signOrgLogoUploadMutation = (options?: Partial<Options<SignOrgLogoUploadData>>): UseMutationOptions<SignOrgLogoUploadResponse, DefaultError, Options<SignOrgLogoUploadData>> => {
+    const mutationOptions: UseMutationOptions<SignOrgLogoUploadResponse, DefaultError, Options<SignOrgLogoUploadData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await signOrgLogoUpload({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const saveOrgLogoUploadMutation = (options?: Partial<Options<SaveOrgLogoUploadData>>): UseMutationOptions<SaveOrgLogoUploadResponse, DefaultError, Options<SaveOrgLogoUploadData>> => {
+    const mutationOptions: UseMutationOptions<SaveOrgLogoUploadResponse, DefaultError, Options<SaveOrgLogoUploadData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await saveOrgLogoUpload({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

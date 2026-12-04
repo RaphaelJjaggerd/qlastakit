@@ -56,6 +56,9 @@ node scripts/check-i18n.mjs || exit 1
 # Card 2.7: every product table has an organization_id (PRD 2.3, 3.1).
 node scripts/check-org-id.mjs || exit 1
 
+# Card 3.0a: every env key the API schema or web app reads is listed in .env.example.
+node scripts/check-env-example.mjs || exit 1
+
 # No tests exist yet; the Phase 0 test-harness card adds a root "test" script.
 if grep -qE '"test"[[:space:]]*:' package.json; then
   run test pnpm test

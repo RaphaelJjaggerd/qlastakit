@@ -112,3 +112,23 @@ One entry per finding: date, what happened, suggested fix.
   not run" rather than "a card is blocked", since the card was not blocked. Fixed here with
   `Bash(cd:*)` (owner's choice, 2026-11-30); the guard hook still blocks push and
   recursive `rm`.
+
+## 2026-12-03: run-tasks.sh, card 3.2 retry
+
+- Same stop as 2.6a, different shape: the builder finished the retry but never ran the
+  plain `bash scripts/verify.sh` from the repo root. Its tries were
+  `bash /d/.../scripts/verify.sh`, `bash D:/.../scripts/verify.sh 2>&1 | Select-Object`,
+  `Set-Location ...; bash scripts/verify.sh ...` and
+  `cd /d/Projects/Apps/qlastakit && bash scripts/verify.sh 2>&1 | tail -15`. The last was
+  still refused ("the following part requires approval: cd ... && bash scripts/verify.sh
+  2>&1") even with `Bash(cd:*)` allowed. So `Bash(cd:*)` did not fix the compound case. Fix
+  in potato-eng: `/task` says to run verify exactly as `bash scripts/verify.sh`, no path,
+  no `cd`, no pipe (verify already prints a short summary); the loop could also run verify
+  itself after `/task` and hand the result to `/review`. Verify also failed oxfmt on two
+  files the builder had edited after its last format; a `pnpm format` step before verify in
+  `/task` would save a round.
+- Recurred on the 3.6 retry the same day (`../../scripts/verify.sh 2>&1 | tail`,
+  `scripts/verify.sh 2>&1 | tail -25`, absolute paths, `Set-Location`). Three of three
+  retries (2.6a, 3.2, 3.6) stopped this way, while first runs pass verify. A retry starts by
+  running the returned test file from inside the package (`cd services/api`), and the shell
+  stays there. The loop's cost: one stop per returned card.

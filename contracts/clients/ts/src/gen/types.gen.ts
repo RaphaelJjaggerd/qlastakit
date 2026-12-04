@@ -4,6 +4,10 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}/api` | (string & {});
 };
 
+export type PublicConfigOutput = {
+    googleSignIn: boolean;
+};
+
 export type HealthOutput = {
     ok: boolean;
 };
@@ -21,6 +25,71 @@ export type CreateNote = {
     title: string;
     body?: string;
 };
+
+export type PlanOutput = {
+    id: PlanIdOutput;
+    name: string;
+    kind: 'subscription' | 'one_time';
+    interval: 'month' | 'year' | null;
+    amount: number;
+    currency: string;
+};
+
+export type PlanIdOutput = 'pro_monthly' | 'pro_yearly' | 'one_time';
+
+export type PurchaseOutput = {
+    id: string;
+    kind: 'subscription' | 'one_time';
+    planId: string;
+    status: string | null;
+    createdAt: string;
+};
+
+export type BillingOutput = {
+    currentPlan: 'free' | 'pro';
+    plans: Array<PlanOutput>;
+    purchases: Array<PurchaseOutput>;
+};
+
+export type PlanId = 'pro_monthly' | 'pro_yearly' | 'one_time';
+
+export type CheckoutInput = {
+    planId: PlanId;
+};
+
+export type CheckoutResultOutput = {
+    url: string;
+};
+
+export type SignUploadInput = {
+    contentType: string;
+    size: number;
+};
+
+export type SignUploadResultOutput = {
+    uploadUrl: string;
+    contentType: string;
+};
+
+export type SaveUploadResultOutput = {
+    url: string;
+};
+
+export type GetPublicConfigData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/config';
+};
+
+export type GetPublicConfigResponses = {
+    /**
+     * Public deploy settings
+     */
+    200: PublicConfigOutput;
+};
+
+export type GetPublicConfigResponse = GetPublicConfigResponses[keyof GetPublicConfigResponses];
 
 export type GetHealthData = {
     body?: never;
@@ -69,3 +138,115 @@ export type CreateNoteResponses = {
 };
 
 export type CreateNoteResponse = CreateNoteResponses[keyof CreateNoteResponses];
+
+export type GetBillingData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/billing';
+};
+
+export type GetBillingResponses = {
+    /**
+     * Plans, current plan and purchases
+     */
+    200: BillingOutput;
+};
+
+export type GetBillingResponse = GetBillingResponses[keyof GetBillingResponses];
+
+export type CreateCheckoutData = {
+    body: CheckoutInput;
+    path?: never;
+    query?: never;
+    url: '/billing/checkout';
+};
+
+export type CreateCheckoutResponses = {
+    /**
+     * Where to send the buyer
+     */
+    201: CheckoutResultOutput;
+};
+
+export type CreateCheckoutResponse = CreateCheckoutResponses[keyof CreateCheckoutResponses];
+
+export type CreatePortalData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/billing/portal';
+};
+
+export type CreatePortalResponses = {
+    /**
+     * Where to manage the subscription
+     */
+    201: CheckoutResultOutput;
+};
+
+export type CreatePortalResponse = CreatePortalResponses[keyof CreatePortalResponses];
+
+export type SignAvatarUploadData = {
+    body: SignUploadInput;
+    path?: never;
+    query?: never;
+    url: '/uploads/avatar/sign';
+};
+
+export type SignAvatarUploadResponses = {
+    /**
+     * A URL to PUT the avatar to
+     */
+    201: SignUploadResultOutput;
+};
+
+export type SignAvatarUploadResponse = SignAvatarUploadResponses[keyof SignAvatarUploadResponses];
+
+export type SaveAvatarUploadData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/uploads/avatar/save';
+};
+
+export type SaveAvatarUploadResponses = {
+    /**
+     * The saved avatar URL
+     */
+    201: SaveUploadResultOutput;
+};
+
+export type SaveAvatarUploadResponse = SaveAvatarUploadResponses[keyof SaveAvatarUploadResponses];
+
+export type SignOrgLogoUploadData = {
+    body: SignUploadInput;
+    path?: never;
+    query?: never;
+    url: '/uploads/org-logo/sign';
+};
+
+export type SignOrgLogoUploadResponses = {
+    /**
+     * A URL to PUT the logo to
+     */
+    201: SignUploadResultOutput;
+};
+
+export type SignOrgLogoUploadResponse = SignOrgLogoUploadResponses[keyof SignOrgLogoUploadResponses];
+
+export type SaveOrgLogoUploadData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/uploads/org-logo/save';
+};
+
+export type SaveOrgLogoUploadResponses = {
+    /**
+     * The saved logo URL
+     */
+    201: SaveUploadResultOutput;
+};
+
+export type SaveOrgLogoUploadResponse = SaveOrgLogoUploadResponses[keyof SaveOrgLogoUploadResponses];

@@ -3,9 +3,11 @@
 import {
   bigint,
   boolean,
+  date,
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -149,6 +151,49 @@ export const authEmailSend = pgTable(
     index("auth_email_send_address_idx").on(t.address, t.kind, t.createdAt),
     index("auth_email_send_ip_idx").on(t.ip, t.createdAt),
   ],
+);
+
+// Payments (0007). One Stripe customer per org.
+export const stripeCustomers = pgTable("stripe_customers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id")
+    .notNull()
+    .unique()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  stripeCustomerId: text("stripe_customer_id").notNull().unique(),
+  createdAt: timestamp("created_at", stamp).notNull().defaultNow(),
+});
+
+// Subscriptions and one-time purchases (0007). The SQL has the CHECK tying kind to the keys.
+export const purchases = pgTable(
+  "purchases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["subscription", "one_time"] }).notNull(),
+    planId: text("plan_id").notNull(),
+    status: text("status"),
+    subscriptionId: text("subscription_id").unique(),
+    checkoutSessionId: text("checkout_session_id").unique(),
+    createdAt: timestamp("created_at", stamp).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", stamp).notNull().defaultNow(),
+  },
+  (t) => [index("purchases_organization_id_idx").on(t.organizationId)],
+);
+
+// The AI chat demo's per-user daily message count (0008). `day` is the UTC date.
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    count: integer("count").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );
 
 export const verification = pgTable("verification", {

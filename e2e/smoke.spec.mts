@@ -204,7 +204,118 @@ test("signs up, signs in and creates a note", async ({ page, browser, baseURL })
   await guestPage.getByRole("button", { name: "Make Second Tester an admin" }).click();
   await expect(guestPage.getByTestId(`role-${second}`)).toHaveText("Admin");
 
+  // Settings (card 3.3): the name and the password change survive a reload and a new sign-in.
+  await page.getByRole("link", { name: "Profile", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/profile$/);
+  await page.waitForLoadState("networkidle");
+  // Exact: the org switcher's label also contains "Name" ("Renamed ...").
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue(email);
+  await expect(page.getByLabel("Email", { exact: true })).toBeDisabled();
+  await page.getByLabel("Name", { exact: true }).fill("Smoke Renamed");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Smoke Renamed");
+
+  const newPassword = "another correct horse staple";
+  await page.getByRole("link", { name: "Security", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/security$/);
+  await page.waitForLoadState("networkidle");
+  // The wrong-password path is a unit test: a 400 here would trip the console guard.
+  await page.getByLabel("Current password").fill(password);
+  await page.getByLabel("New password").fill(newPassword);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("Your password is changed.")).toBeVisible();
+  await page.getByRole("button", { name: "Smoke Renamed", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(newPassword);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/$/);
+
   const errors = [...consoleErrors, ...(await stored(page)), ...(await stored(guestPage))];
   await guestContext.close();
   expect(errors).toEqual([]);
+});
+
+// PRD 3.2: a member removed from the org they have active is still signed in elsewhere. Their
+// next request gets the coded not_a_member error; the web app sets their personal org active
+// and reloads onto a working page. Both users are set up through the API (the screens were
+// covered above); the removed member's own browser then does the failing request.
+test("a removed member signed in elsewhere recovers onto their personal org", async ({
+  browser,
+  baseURL,
+}) => {
+  const stamp = Date.now();
+  const password = "correct horse battery staple";
+  const origin = { origin: baseURL! };
+
+  async function signedIn(name: string, email: string) {
+    const context = await browser.newContext({ baseURL });
+    const up = await context.request.post("/api/auth/sign-up/email", {
+      data: { name, email, password },
+      headers: origin,
+    });
+    expect(up.ok()).toBe(true);
+    expect((await context.request.get(await emailLink(email, "/api/auth/verify-email"))).ok()).toBe(
+      true,
+    );
+    const inn = await context.request.post("/api/auth/sign-in/email", {
+      data: { email, password },
+      headers: origin,
+    });
+    expect(inn.ok()).toBe(true);
+    return context;
+  }
+
+  const ownerEmail = `owner-${stamp}@example.com`;
+  const memberEmail = `removed-${stamp}@example.com`;
+  const owner = await signedIn("Owner Tester", ownerEmail);
+  const member = await signedIn("Removed Tester", memberEmail);
+
+  const created = await owner.request.post("/api/auth/organization/create", {
+    data: { name: `Team ${stamp}`, slug: `team-${stamp}` },
+    headers: origin,
+  });
+  expect(created.ok()).toBe(true);
+  const invite = await owner.request.post("/api/auth/organization/invite-member", {
+    data: { email: memberEmail, role: "member" },
+    headers: origin,
+  });
+  expect(invite.ok()).toBe(true);
+  const accepted = await member.request.post("/api/auth/organization/accept-invitation", {
+    data: { invitationId: ((await invite.json()) as { id: string }).id },
+    headers: origin,
+  });
+  expect(accepted.ok()).toBe(true);
+
+  // The member's browser has the team org active and a working notes page.
+  const page = await member.newPage();
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: `Organization: Team ${stamp}` })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+
+  // The owner removes them. Their open page still shows the team org.
+  const removed = await owner.request.post("/api/auth/organization/remove-member", {
+    data: { memberIdOrEmail: memberEmail },
+    headers: origin,
+  });
+  expect(removed.ok()).toBe(true);
+
+  // Their next request (adding a note) fails with not_a_member; the page recovers by itself.
+  const title = `after removal ${stamp}`;
+  await page.getByPlaceholder("New note").fill(title);
+  await page.getByRole("button", { name: "Add" }).click();
+  await expect(page.getByRole("button", { name: "Organization: Removed Tester" })).toBeVisible();
+  // A working page: adding a note now succeeds in the personal org.
+  await page.waitForLoadState("networkidle");
+  await page.getByPlaceholder("New note").fill(title);
+  await page.getByRole("button", { name: "Add" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: title })).toBeVisible();
+
+  await owner.close();
+  await member.close();
 });

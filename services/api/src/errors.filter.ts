@@ -10,6 +10,9 @@ const STATUS: Record<string, number> = {
   unauthenticated: 401,
   no_active_org: 400,
   not_a_member: 403,
+  forbidden: 403,
+  already_subscribed: 409,
+  rate_limited: 429,
 };
 
 // 4xx statuses that have their own code; any other 4xx is `bad_request`.

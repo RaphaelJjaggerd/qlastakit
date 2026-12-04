@@ -10,5 +10,26 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
 
+  # Local S3-compatible storage (PRD 2.4). RustFS supports presigned PUT. The keys are
+  # local-only values; the same ones are in .env.example for STORAGE_ADAPTER=s3.
+  # CORS is server-wide here; production (R2) sets bucket CORS in Cloudflare.
+  storage:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ACCESS_KEY: qlastakit-local
+      RUSTFS_SECRET_KEY: qlastakit-local-secret
+      # The dev server (3000) and the smoke run's preview server (3100).
+      RUSTFS_CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:3100
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - s3data:/data
+
 volumes:
   pgdata:
+  s3data:
